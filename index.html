@@ -156,7 +156,7 @@
         input[type="text"]:focus { border-color: var(--green-dim); }
 
         /* ── MODE TABS ── */
-        .mode-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+        .mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
         .mode-tab {
             padding: 7px 16px;
             border-radius: 20px;
@@ -574,6 +574,9 @@
                 <div class="mode-tab" id="tabInsta"  onclick="switchMode('insta')"
                     data-guide-title="📸 Товар/пост Instagram"
                     data-guide-text="Створення рекламного банера/поста та підпису для Instagram і Facebook на основі сторінки товару.">📸 Товар/пост Instagram</div>
+                <div class="mode-tab" id="tabMaster" onclick="switchMode('master')"
+                    data-guide-title="🧪 Master-промпт (тест)"
+                    data-guide-text="Експериментальний режим: розширений промпт з адаптивною арт-дирекцією, захистом логотипа/товару та готовим рекламним текстом від AI. Класичний режим не змінюється.">🧪 Master-промпт (тест)</div>
             </div>
 
             <!-- ─── Один товар ─── -->
@@ -914,6 +917,60 @@
                     </div>
                 </div>
             </div>
+
+            <!-- ─── Master-промпт (тест) ─── -->
+            <div class="mode-panel" id="panelMaster">
+                <div class="card-label">Посилання на товар</div>
+                <div class="input-row">
+                    <input type="text" id="masterLink" placeholder="https://prom.ua/p1234567890-tovar.html">
+                </div>
+
+                <div class="card-label" style="margin-top:16px;">Що створюємо</div>
+                <select id="masterType">
+                    <option value="banner" selected>Банер</option>
+                    <option value="post">Пост</option>
+                    <option value="reels">Рілс / Відео (обкладинка)</option>
+                </select>
+
+                <div class="card-label" style="margin-top:16px;">Формат</div>
+                <select id="masterFormat">
+                    <optgroup label="Банер">
+                        <option value="post_1_1" selected>Квадрат 1:1 (за замовчуванням Master)</option>
+                        <option value="banner_16_9">Горизонтальний 16:9</option>
+                        <option value="banner_2_1">Горизонтальний 2:1</option>
+                        <option value="prom_pc">Prom.ua ПК — 1565×450 px</option>
+                        <option value="prom_mob">Prom.ua Мобайл — 750×300 px</option>
+                    </optgroup>
+                    <optgroup label="Пост">
+                        <option value="post_4_5">Вертикальний 4:5 (пост)</option>
+                        <option value="post_4_3">Горизонтальний 4:3</option>
+                        <option value="post_3_4">Вертикальний 3:4</option>
+                    </optgroup>
+                    <optgroup label="Рілс / Відео">
+                        <option value="reels_9_16">Вертикальний 9:16 (рілс/сторіс)</option>
+                    </optgroup>
+                </select>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+                    Елементи CTA / ціна / bottom bar / іконки в цьому режимі вимкнені назавжди. Рекламний текст пише AI і йде в промпт готовим — перевірте його в промпті перед генерацією.
+                </div>
+
+                <div class="action-row">
+                    <button class="btn btn-insta" id="masterBtn" onclick="generateMasterPrompt()">🧪 Згенерувати Master-промпт</button>
+                </div>
+                <div id="masterStatus" style="font-size:12px;color:var(--text-muted);min-height:16px;font-family:'JetBrains Mono', monospace;margin-top:10px;"></div>
+
+                <div class="insta-section-header" id="masterPromptHeader">
+                    <span class="insta-section-label">🧪 Master-промпт (Nano Banana Pro)</span>
+                    <div class="insta-section-line"></div>
+                </div>
+                <div class="lang-block" id="blockMasterPrompt" style="margin-top:8px;">
+                    <div class="lang-header insta-img">
+                        <div class="lang-name"><span class="dot-orange"></span>🧪 Промпт + готовий рекламний текст</div>
+                        <button class="copy-btn" onclick="copyText('masterPrompt', this)">Скопіювати</button>
+                    </div>
+                    <textarea id="masterPrompt" class="insta-ta" style="height:380px;"></textarea>
+                </div>
+            </div>
         </div>
 
         <!-- ── ПЕРЕМИКАЧ: фото в описі ── -->
@@ -1144,7 +1201,7 @@ let batchResults      = [];   // збір результатів для XLSX
 
 // ─── MODE TABS ─────────────────────────────────────────────────────────────────
 function switchMode(mode) {
-    ['single','group','batch','file','manual','insta'].forEach(m => {
+    ['single','group','batch','file','manual','insta','master'].forEach(m => {
         document.getElementById('tab' + m.charAt(0).toUpperCase() + m.slice(1)).classList.toggle('active', m === mode);
         document.getElementById('panel' + m.charAt(0).toUpperCase() + m.slice(1)).classList.toggle('active', m === mode);
     });
@@ -2428,6 +2485,195 @@ async function generateInstaAll() {
         setInstaStatus('⚠️ Технічний промпт готовий, але сталася помилка при генерації підпису.' + (briefIncomplete ? ' Також не розпізнано бриф товару — перевірте промпт!' : ''), '');
     }
     btn.disabled = false;
+}
+
+// ─── MASTER-ПРОМПТ (ТЕСТОВИЙ РЕЖИМ) ───────────────────────────────────────────
+// Окремий режим: розширений бриф (рекламний текст пише AI тут, а не Nano Banana),
+// промпт збирається детерміновано. Класичний buildInstaTechPrompt не чіпаємо.
+
+const MASTER_DIRECTIONS = {
+    'COMMERCIAL PREMIUM':   'Elegant high-end commercial look: refined lighting, premium materials, restrained graphics, strong product presentation.',
+    'TECHNICAL EXPERT':     'Professional technical/engineering look: clean technical aesthetics, functional details, structured composition.',
+    'BOLD COMMERCIAL':      'High-impact look: strong contrast, oversized typography, expressive composition.',
+    'LIFESTYLE':            'Realistic everyday environment showing the product in natural use: comfort, convenience, real benefits.',
+    'ARCHITECTURAL INDUSTRIAL': 'Modern construction / installation setting, realistic materials, architectural lighting, technical atmosphere.',
+    'MINIMALIST PRODUCT FOCUS': 'Clean composition, controlled negative space, strong typography, maximum emphasis on the product.',
+};
+
+const MASTER_FMT = {
+    post_1_1:   { size: '1:1 square, 1080×1080 px', benefits: 3, layout: 'Free choice of the strongest layout (asymmetric, editorial, diagonal, centered product with surrounding type). Do not default to a rigid left-text / right-product split.' },
+    post_4_5:   { size: '4:5 portrait, 1080×1350 px', benefits: 3, layout: 'Vertical layout: headline block in the upper part, product as the focal point in the middle/lower part, benefits as simple text lines. Keep 6% safe margins.' },
+    post_3_4:   { size: '3:4 portrait, 900×1200 px', benefits: 3, layout: 'Vertical layout: headline block on top, product as the focal point below it, benefits as simple text lines.' },
+    post_4_3:   { size: '4:3 landscape, 1200×900 px', benefits: 3, layout: 'Landscape layout: text block on one side, product on the other, or product-centered with type around it.' },
+    banner_16_9:{ size: '16:9 landscape', benefits: 3, layout: 'Wide layout: text block on one side (about 45%), product on the other, generous negative space.' },
+    banner_2_1: { size: '2:1 landscape', benefits: 2, layout: 'Wide layout: text block on one side (about 45%), product on the other. Keep text compact.' },
+    prom_pc:    { size: 'ultra-wide banner (see PRIORITY ZERO block)', benefits: 2, layout: 'Ultra-wide strip: headline + subheadline on one side, product on the other. Maximum 2 short benefits. Compact, very readable.' },
+    prom_mob:   { size: 'ultra-wide banner (see PRIORITY ZERO block)', benefits: 0, layout: 'Very small banner: ONLY the headline, the product and the logo. No subheadline-heavy text, no benefits. Large readable type.' },
+    reels_9_16: { size: '9:16 vertical full-screen, 1080×1920 px', benefits: 2, layout: 'Vertical full-screen cover. Keep the top ~14% and bottom ~20% free of key content (app UI safe zones). Headline in the upper third, product in the center, max 2 benefits as simple text lines.' },
+};
+
+function masterClean(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/"/g, "'").trim();
+}
+
+function buildMasterBriefPrompt(pageText, managerNotes) {
+    const notesBlock = managerNotes ? `\nДОДАТКОВА ІНФОРМАЦІЯ ВІД МЕНЕДЖЕРА (врахуй, якщо доречно): "${managerNotes}"\n` : '';
+    const dirs = Object.keys(MASTER_DIRECTIONS).join(' | ');
+    return `Ти — арт-директор і український рекламний копірайтер. Проаналізуй текст сторінки товару і склади бриф для рекламного банера, включно з ГОТОВИМ рекламним текстом.
+
+ДЖЕРЕЛО ДАНИХ:
+${pageText}
+${notesBlock}
+⚠️ Тип товару: визнач ТОЧНИЙ тип предмета. Якщо в характеристиках є суперечливі значення — довіряй заголовку/назві товару. Не пояснюй вибір, віддай ЛИШЕ JSON.
+
+Поверни СТРОГО валідний JSON без markdown-обгорток і без тексту до/після:
+{
+  "product": "точна офіційна назва товару зі сторінки, без змін (літери, цифри, символи)",
+  "category": "точний тип товару українською (1-3 слова)",
+  "product_desc": "чим корисний товар — 1 речення українською, лише факти з джерела",
+  "audience": "цільова аудиторія, 2-5 слів",
+  "headline": "рекламний заголовок, 4-8 слів, природна українська, прямо пов'язаний з реальною перевагою товару, без пустих обіцянок і перебільшень",
+  "subheadline": "одне коротке речення, що підсилює заголовок (до 12 слів)",
+  "benefits": [ { "keyword": "1-2 слова", "text": "коротке пояснення до 6 слів" } ],
+  "creative_direction": "один із: ${dirs} — обери найкращий для цього товару",
+  "environment": "фон/сцена, що відповідає призначенню товару, англійською, 1 речення",
+  "mood": "настрій візуалу англійською, 3-4 слова"
+}
+
+ВИМОГИ ДО ТЕКСТУ:
+- ТІЛЬКИ українська мова, без російських слів і літер ы, э, ъ, ё. Правильна граматика і розділові знаки.
+- "benefits": 2-3 пункти, ЛИШЕ з фактів у джерелі. Не вигадуй характеристик, цін, знижок, гарантій, сертифікатів.
+- Заголовок не має містити назву товару повністю і не має бути технічною специфікацією.
+- Якщо даних для переваг замало — дай менше пунктів, але не вигадуй.`;
+}
+
+// Проста перевірка українського тексту: ловить очевидні русизми-літери
+function masterCopyWarnings(brief) {
+    const warns = [];
+    const parts = [brief.headline, brief.subheadline].concat((brief.benefits || []).map(b => (b.keyword || '') + ' ' + (b.text || '')));
+    if (parts.some(t => /[ыэъё]/i.test(t || ''))) warns.push('у рекламному тексті є літери, яких немає в українській (ы/э/ъ/ё)');
+    if (!brief.headline) warns.push('AI не повернув заголовок — Nano Banana придумає його сам');
+    return warns;
+}
+
+function buildMasterPrompt(brief, ct, fmtKey, shopName) {
+    const fmtInfo = MASTER_FMT[fmtKey] || MASTER_FMT.post_1_1;
+    const letter  = INSTA_FMT[fmtKey] && INSTA_FMT[fmtKey].useLetterbox ? INSTA_FMT[fmtKey] : null;
+    const typeLabel = { banner: 'advertising banner', post: 'social media post image', reels: 'Reels / video cover' }[ct] || 'advertising banner';
+    const dirKey = MASTER_DIRECTIONS[brief.creative_direction] ? brief.creative_direction : 'MINIMALIST PRODUCT FOCUS';
+    const product = masterClean(brief.product) || '(product name unavailable — check source page manually)';
+
+    const benefits = (Array.isArray(brief.benefits) ? brief.benefits : [])
+        .filter(b => b && (b.keyword || b.text)).slice(0, fmtInfo.benefits);
+
+    const L = [];
+    if (letter) L.push(instaLetterboxBlock(letter) + '\n');
+
+    L.push('ROLE\nYou are a senior commercial art director, brand designer and product-advertising photographer. Create ONE finished ' + typeLabel + ' for the Ukrainian retail brand "' + shopName + '". It must look like a professional agency campaign, not a generic AI poster. Output only the final image: one banner, no variations, no explanations.');
+
+    L.push('PRIORITY ORDER\nIf aesthetics conflict with accuracy, accuracy wins: 1) brand name and logo, 2) product identity, 3) exact text, 4) design beauty.');
+
+    L.push('BRAND LOCK\n' +
+        '- Brand name "' + shopName + '" is a protected proper noun. Exact Cyrillic spelling, never translated, transliterated or altered.\n' +
+        '- Attached logo is an official asset: use it as provided. Do not redraw, reinterpret, recolor, distort or add effects. Keep its proportions. Place it top-left unless the layout strongly requires otherwise.');
+
+    L.push('PRODUCT LOCK\n' +
+        '- The attached product photo is the ONLY source of truth. The product in the result must be exactly the item in the photo: same shape, proportions, material, color, packaging, labels and printed markings.\n' +
+        '- Do NOT replace it with a similar object, redesign, regenerate, beautify, remove or add parts, or change/redraw its label or text.\n' +
+        '- Allowed: position and scale the photo, integrate it into the scene, add matching shadows and light around it.\n' +
+        '- Keep the product fully visible, not cropped, not covered by text or graphics, and clearly the focal point.\n' +
+        '- Product identity: "' + product + '"' + (brief.category ? ' — ' + masterClean(brief.category) : '') + '. Never reinterpret it as another type of object.');
+
+    const brief_lines = ['Brand: ' + shopName, 'Product (exact name): "' + product + '"'];
+    if (brief.category)     brief_lines.push('Category: ' + masterClean(brief.category));
+    if (brief.product_desc) brief_lines.push('Facts: ' + masterClean(brief.product_desc));
+    if (brief.audience)     brief_lines.push('Audience: ' + masterClean(brief.audience));
+    brief_lines.push('Use only these facts. Do not invent specifications, prices, discounts or claims.');
+    L.push('BRIEF\n' + brief_lines.join('\n'));
+
+    const copy = [];
+    if (brief.headline)    copy.push('HEADLINE (largest, ultra-bold): "' + masterClean(brief.headline) + '"');
+    if (brief.subheadline && fmtKey !== 'prom_mob') copy.push('SUBHEADLINE (medium weight, smaller): "' + masterClean(brief.subheadline) + '"');
+    benefits.forEach((b, i) => {
+        copy.push('BENEFIT ' + (i + 1) + ' (simple text line, no icon box): "' + masterClean(b.keyword) + (b.text ? ' — ' + masterClean(b.text) : '') + '"');
+    });
+    copy.push('PRODUCT NAME (small but readable, exact characters): "' + product + '"');
+    L.push('AD COPY — FINAL, ALREADY PROOFREAD UKRAINIAN\n' +
+        'Render this text EXACTLY as written: do not change, translate, shorten, add or reorder any letter. Do not add any other text.\n' + copy.join('\n'));
+
+    L.push('ART DIRECTION: ' + dirKey + '\n' + MASTER_DIRECTIONS[dirKey] + '\n' +
+        (brief.environment ? 'Environment: ' + masterClean(brief.environment) + '. ' : '') +
+        'Photorealistic, professionally lit, natural depth. The background supports the product and never overpowers it. Every visual element must have a reason to exist; no irrelevant people, objects or equipment.' +
+        (brief.mood ? '\nMood: ' + masterClean(brief.mood) + '.' : ''));
+
+    L.push('COMPOSITION AND FORMAT\nFormat: ' + fmtInfo.size + '. Platform: Instagram / Facebook.\n' + fmtInfo.layout + '\nClear hierarchy, strong focal point, controlled spacing, safe margins, readable on a smartphone. Use negative space; do not fill every area with text.');
+
+    L.push('TYPOGRAPHY AND PALETTE\n' +
+        '- Fonts with full, correct Ukrainian Cyrillic support. Bold, clean, no decorative or thin fonts, no stretched or distorted letters, no random capitalization, no text overlapping the product.\n' +
+        '- Brand palette: red as the accent, white, graphite, neutral grey. Red is an accent, not necessarily the background. No extra competing accent colors. Keep strong contrast.');
+
+    L.push('FORBIDDEN (no equivalents or disguised substitutes either)\n' +
+        'CTA buttons, price or discount badges, promo stickers, bottom bars, advantage strips, icon boxes or cards, ratings, reviews, QR codes, phone numbers, website addresses, extra logos, watermarks.');
+
+    L.push('SELF-CHECK BEFORE RENDERING\n' +
+        '- Brand name and logo exact? Product unchanged, label intact, fully visible?\n' +
+        '- Every text string identical to AD COPY, with no extra text and no spelling errors?\n' +
+        '- No forbidden elements? Style fits the product? Readable on mobile?\n' +
+        (letter ? '- Top ' + letter.marginTopPct + '% and bottom ' + letter.marginBotPct + '% empty background only?\n' : '') +
+        'If any check fails, fix it before the final render.');
+
+    if (letter) {
+        L.push('!!! FINAL REMINDER — PRIORITY ZERO RULE (see top of prompt) !!!\n' +
+            'TOP ' + letter.marginTopPct + '% = background only. BOTTOM ' + letter.marginBotPct + '% = background only. CENTER ' + letter.stripPct + '% = ALL banner content.');
+    }
+    return L.join('\n\n');
+}
+
+function setMasterStatus(msg, type) {
+    const el = document.getElementById('masterStatus');
+    el.textContent = msg;
+    el.style.color = type === 'err' ? 'var(--red, #f87171)' : type === 'ok' ? 'var(--green, #4ade80)' : 'var(--text-muted)';
+}
+
+async function generateMasterPrompt() {
+    const url = document.getElementById('masterLink').value.trim();
+    if (!url)                    { setMasterStatus('⚠️ Вставте посилання на товар!', 'err'); return; }
+    if (!url.startsWith('http')) { setMasterStatus('⚠️ Посилання має починатися з http://', 'err'); return; }
+
+    const btn = document.getElementById('masterBtn');
+    btn.disabled = true;
+    hideBlock('blockMasterPrompt');
+    document.getElementById('masterPromptHeader').classList.remove('visible');
+    document.getElementById('masterPrompt').value = '';
+
+    try {
+        const managerNotes = document.getElementById('managerNotes').value.trim();
+        const fmtKey = document.getElementById('masterFormat').value || 'post_1_1';
+        const ct     = document.getElementById('masterType').value;
+
+        setMasterStatus('⏳ Парсинг сторінки товару...', '');
+        const pageText = await fetchPageText(url);
+        if (!pageText) { setMasterStatus('❌ Не вдалося зчитати дані з сайту.', 'err'); return; }
+
+        setMasterStatus('⏳ Аналізую товар і пишу рекламний текст...', '');
+        const res   = await callServer(buildMasterBriefPrompt(pageText, managerNotes));
+        const brief = res.ok ? (parseInstaJson(res.text) || {}) : {};
+        const incomplete = !brief.product;
+        if (!brief.product) brief.product = extractFallbackProductName(pageText);
+
+        document.getElementById('masterPrompt').value = buildMasterPrompt(brief, ct, fmtKey, 'Клондайк');
+        document.getElementById('masterPromptHeader').classList.add('visible');
+        showBlock('blockMasterPrompt');
+
+        const warns = masterCopyWarnings(brief);
+        if (incomplete) warns.unshift('бриф не розпізнано — назву взято з тексту сторінки, перевірте промпт');
+        if (warns.length) setMasterStatus('⚠️ Промпт готовий, але: ' + warns.join('; ') + '.', '');
+        else setMasterStatus('✅ Готово! Перевірте український текст у блоці AD COPY перед генерацією.', 'ok');
+    } catch (e) {
+        setMasterStatus('❌ Помилка: ' + (e && e.message ? e.message : e), 'err');
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 // ─── РУЧНІ КНОПКИ (одиночний режим) ──────────────────────────────────────────
