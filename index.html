@@ -475,6 +475,10 @@
         }
         #managerNotes:focus { border-color: rgba(240,196,74,0.45); }
         #managerNotes::placeholder { color: var(--text-dim); }
+        .banner-fields { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+        .banner-title { font-size: 12px; color: var(--text-dim); }
+        .banner-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: inherit; font-size: 13px; outline: none; }
+        .banner-input:focus { border-color: rgba(240,196,74,0.45); }
         .notes-footer { display: flex; justify-content: space-between; align-items: center; }
         .notes-chars  { font-size: 11px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
         .notes-clear  { font-size: 11px; color: var(--text-dim); cursor: pointer; background: none; border: none; transition: color 0.15s; }
@@ -1020,6 +1024,12 @@
                     <span class="notes-chars" id="notesChars">0 символів</span>
                     <button class="notes-clear" onclick="clearNotes()">✕ Очистити</button>
                 </div>
+                <div class="banner-fields">
+                    <div class="banner-title">🖼️ Банер замість фото (діє, якщо увімкнено «Показувати фото в описі»)</div>
+                    <input type="text" id="bannerUA" class="banner-input" placeholder="🇺🇦 Посилання на банер (УКР)" oninput="onBannerChange()">
+                    <input type="text" id="bannerRU" class="banner-input" placeholder="🇷🇺 Посилання на банер (РУС)" oninput="onBannerChange()">
+                    <button class="notes-clear" onclick="clearBanners()">✕ Очистити банери</button>
+                </div>
             </div>
         </div>
 
@@ -1127,10 +1137,36 @@ const KLONDAIK_STYLES = `<promhtml>
 </style>`;
 
 // ─── POST-PROCESS: завжди href="#" у кнопці "Перейти до вибору" ───────────────
-function fixBuyButton(html) {
+function fixBuyButton(html, lang) {
     return fixPhotoBlock(html.replace(/<a\s+class="buy-now-button"\s+href="[^"]*"/g,
-                        '<a class="buy-now-button" href="#"'));
+                        '<a class="buy-now-button" href="#"'), lang);
 }
+
+// ─── Банер замість фото (окремо для УКР / РУС) ────────────────────────────────
+function getBannerUrl(lang) {
+    if (!lang) return '';
+    const el = document.getElementById(lang === 'ru' ? 'bannerRU' : 'bannerUA');
+    const v = el ? el.value.trim() : '';
+    return /^https?:\/\//i.test(v) ? v : '';
+}
+function onBannerChange() {
+    try {
+        localStorage.setItem('klondaik_bannerUA', document.getElementById('bannerUA').value);
+        localStorage.setItem('klondaik_bannerRU', document.getElementById('bannerRU').value);
+    } catch (e) {}
+}
+function clearBanners() {
+    document.getElementById('bannerUA').value = '';
+    document.getElementById('bannerRU').value = '';
+    onBannerChange();
+}
+function restoreBanners() {
+    try {
+        document.getElementById('bannerUA').value = localStorage.getItem('klondaik_bannerUA') || '';
+        document.getElementById('bannerRU').value = localStorage.getItem('klondaik_bannerRU') || '';
+    } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', restoreBanners);
 
 // ─── Видимість блоку з фото в описі ───────────────────────────────────────────
 // За замовчуванням фото приховане (display:none) — блок лишається в HTML,
@@ -1144,7 +1180,21 @@ function toggleShowPhoto() {
 // Детермінована пост-обробка: перший блок <div style="flex:1;min-width:300px;...">
 // (ліва колонка з фото) отримує/не отримує display:none незалежно від того,
 // що повернув ІІ. У груповому описі такого блоку немає — він не змінюється.
-function fixPhotoBlock(html) {
+function fixPhotoBlock(html, lang) {
+    const banner = showPhoto ? getBannerUrl(lang) : '';
+    if (banner) {
+        // Замінюємо весь блок фото на банер; alt = назва товару з <h1>
+        const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        const alt = (h1 ? h1[1].replace(/<[^>]+>/g, '').trim() : 'Банер')
+            .replace(/"/g, '&quot;');
+        const src = banner.replace(/"/g, '%22');
+        const re = /<div\b[^>]*style="flex:1;\s*min-width:300px;[^"]*"[^>]*>[\s\S]*?<\/div>/;
+        if (re.test(html)) {
+            return html.replace(re, () =>
+                '<div class="ck-photo" style="flex:1;min-width:300px;"><img alt="' + alt + '" src="' + src +
+                '" style="max-width: 100%; border-radius: 10px; width: 100%;" /></div>');
+        }
+    }
     return html.replace(/<div\b[^>]*style="flex:1;\s*min-width:300px;[^"]*"[^>]*>/,
         '<div class="ck-photo" style="flex:1;min-width:300px;' + (showPhoto ? '' : 'display:none;') + '">');
 }
@@ -1775,7 +1825,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
     const ua = await callServer(buildPrompt(pageText, managerNotes, noBrand, !isUrl, isUrl ? '' : (source.imageUrl || '')));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ua.ok) { onStage(1, 'error', '❌ Помилка генерації УКР — ' + lastServerError); result.error = 'desc_ua_failed'; return result; }
-    result.descUA = KLONDAIK_STYLES + fixBuyButton(ua.text);
+    result.descUA = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
     partial();   // УКР опис одразу на екран
 
     // Опис РУС
@@ -1784,7 +1834,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ru.ok) { onStage(1, 'error', '❌ Помилка перекладу РУС — ' + lastServerError); result.error = 'desc_ru_failed'; return result; }
 
-    result.descRU = KLONDAIK_STYLES + fixBuyButton(ru.text);
+    result.descRU = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
     onStage(1, 'done');
     partial();   // РУС опис
 
@@ -2529,12 +2579,12 @@ async function generate(noBrand) {
 
     const ua = await callServer(buildPrompt(pageText, managerNotes, noBrand, false));
     if (ua.ok) {
-        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text);
+        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
         const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
-            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text);
+            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
             document.getElementById('seoBtn').disabled = false;
             setStatus(`✅ Описи готові${modeLabel}! Артикул: ${currentArticle}. Наступний крок — SEO-ключі.`, 'ok');
@@ -2836,12 +2886,12 @@ async function generateManual(noBrand) {
     const sourceText = buildManualSourceText(inp);
     const ua = await callServer(buildPrompt(sourceText, managerNotes, noBrand, true, inp.image));
     if (ua.ok) {
-        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text);
+        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
         const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
-            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text);
+            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
             setStatus(`✅ Описи готові${modeLabel}! Артикул: ${currentArticle}. Наступний крок — SEO-ключі.`, 'ok');
         } else {
