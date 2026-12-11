@@ -930,9 +930,36 @@
                     .insta-img-meta { font-size:11px; color:var(--text-muted); font-family:'JetBrains Mono',monospace; margin-top:8px; }
                 </style>
                 <div class="insta-img-box" id="instaImgBox">
-                    <div class="card-label" style="margin-top:0;">🎨 Згенерувати зображення тут (без Google Flow)</div>
+                    <div class="card-label" style="margin-top:0;">🚀 Google Flow — швидкий запуск</div>
                     <div class="insta-img-grid">
                         <div>
+                            <div class="card-label">Фото товару — посилання</div>
+                            <div class="input-row">
+                                <input type="text" id="instaImgUrl" placeholder="підставиться автоматично зі сторінки товару" oninput="this.dataset.auto=''">
+                            </div>
+                        </div>
+                        <div>
+                            <div class="card-label">…або файл (має пріоритет)</div>
+                            <input type="file" id="instaImgFile" accept="image/jpeg,image/png,image/webp" style="font-size:12px;color:var(--text-muted);">
+                        </div>
+                        <div>
+                            <div class="card-label">Логотип (посилання)</div>
+                            <div class="input-row">
+                                <input type="text" id="instaLogoUrl" value="https://images.prom.ua/4287919640_w250_h100_klondajk.jpg">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="action-row">
+                        <button class="btn btn-insta" id="instaFlowBtn" onclick="instaCopyAndOpenFlow()">🚀 Скопіювати промпт і відкрити Flow</button>
+                        <button class="btn btn-ghost" onclick="instaDownloadRef('product')">⬇ Фото товару</button>
+                        <button class="btn btn-ghost" onclick="instaDownloadRef('logo')">⬇ Логотип</button>
+                    </div>
+                    <div class="insta-img-meta">У Flow: вставте промпт (Ctrl+V) і перетягніть туди два завантажені файли — фото товару й лого.</div>
+                    <div id="instaFlowStatus" class="insta-img-meta" style="min-height:16px;"></div>
+
+                    <details style="margin-top:16px;">
+                        <summary style="cursor:pointer;font-size:12px;color:var(--text-muted);">🎨 Генерація прямо тут через API (потрібен ключ з увімкненим білінгом)</summary>
+                        <div style="margin-top:12px;">
                             <div class="card-label">Модель зображень</div>
                             <select id="instaImgModel">
                                 <option value="gemini-nano-banana-3" selected>Nano Banana 3 (nano-banana-3)</option>
@@ -941,37 +968,21 @@
                                 <option value="gemini-3.1-flash-lite-image">Nano Banana 2 Lite — чернетки</option>
                                 <option value="gemini-2.5-flash-image">Nano Banana (2.5-flash-image)</option>
                             </select>
-                        </div>
-                        <div>
-                            <div class="card-label">Логотип (посилання)</div>
-                            <div class="input-row">
-                                <input type="text" id="instaLogoUrl" value="https://images.prom.ua/4287919640_w250_h100_klondajk.jpg">
+                            <div class="action-row">
+                                <button class="btn btn-insta" id="instaImgBtn" onclick="generateInstaImage()">🎨 Згенерувати зображення</button>
+                            </div>
+                            <div id="instaImgStatus"></div>
+                            <div id="instaImgResult">
+                                <img id="instaImgOut" alt="Згенероване зображення">
+                                <div class="insta-img-meta" id="instaImgMeta"></div>
+                                <div class="action-row">
+                                    <button class="btn btn-primary" onclick="downloadInstaImage(false)">⬇ Завантажити PNG</button>
+                                    <button class="btn btn-ghost" id="instaImgOrigBtn" onclick="downloadInstaImage(true)" style="display:none;">⬇ Оригінал (без обрізки)</button>
+                                    <button class="btn btn-ghost" onclick="generateInstaImage()">🔄 Перегенерувати</button>
+                                </div>
                             </div>
                         </div>
-                        <div>
-                            <div class="card-label">Фото товару — посилання</div>
-                            <div class="input-row">
-                                <input type="text" id="instaImgUrl" placeholder="підставиться автоматично зі сторінки товару" oninput="this.dataset.auto=''">
-                            </div>
-                        </div>
-                        <div>
-                            <div class="card-label">…або завантажити файл (має пріоритет)</div>
-                            <input type="file" id="instaImgFile" accept="image/jpeg,image/png,image/webp" style="font-size:12px;color:var(--text-muted);">
-                        </div>
-                    </div>
-                    <div class="action-row">
-                        <button class="btn btn-insta" id="instaImgBtn" onclick="generateInstaImage()">🎨 Згенерувати зображення</button>
-                    </div>
-                    <div id="instaImgStatus"></div>
-                    <div id="instaImgResult">
-                        <img id="instaImgOut" alt="Згенероване зображення">
-                        <div class="insta-img-meta" id="instaImgMeta"></div>
-                        <div class="action-row">
-                            <button class="btn btn-primary" onclick="downloadInstaImage(false)">⬇ Завантажити PNG</button>
-                            <button class="btn btn-ghost" id="instaImgOrigBtn" onclick="downloadInstaImage(true)" style="display:none;">⬇ Оригінал (без обрізки)</button>
-                            <button class="btn btn-ghost" onclick="generateInstaImage()">🔄 Перегенерувати</button>
-                        </div>
-                    </div>
+                    </details>
                 </div>
 
                 <div class="insta-section-header" id="instaCaptionHeader">
@@ -2544,6 +2555,65 @@ function hideInstaResults() {
     document.getElementById('instaPromptHeader').classList.remove('visible');
     document.getElementById('instaCaptionHeader').classList.remove('visible');
     ['instaTechPrompt','instaPost','instaHashtags'].forEach(id => { document.getElementById(id).value = ''; });
+}
+
+// ─── ШВИДКИЙ ЗАПУСК GOOGLE FLOW ───────────────────────────────────────────────
+// Flow не має публічного API, тому автоматизуємо все навколо: промпт у буфер,
+// відкрити Flow, завантажити фото товару й лого, які лишається перетягнути у Flow.
+const FLOW_URL = 'https://labs.google/fx/tools/flow'; // змініть, якщо ваш Flow відкривається за іншою адресою
+const REF_IMAGE_SERVER_URL = SERVER_URL.replace('/api/generate', '/api/ref-image');
+
+function setInstaFlowStatus(msg, ok) { const el = document.getElementById('instaFlowStatus'); el.textContent = msg; el.style.color = ok === true ? 'var(--green)' : ok === false ? '#f87171' : ''; }
+
+async function instaCopyAndOpenFlow() {
+    const ta = document.getElementById('instaTechPrompt');
+    const tech = ta.value.trim();
+    if (!tech) { setInstaFlowStatus('⚠️ Спочатку натисніть «Згенерувати промпт і пост».', false); return; }
+    let copied = false;
+    try { await navigator.clipboard.writeText(tech); copied = true; } catch (e) {}
+    if (!copied) { try { ta.select(); copied = document.execCommand('copy'); ta.setSelectionRange(0, 0); } catch (e) {} }
+    const w = window.open(FLOW_URL, '_blank');
+    setInstaFlowStatus(
+        (copied ? '✅ Промпт скопійовано — вставте у Flow (Ctrl+V).' : '⚠️ Не вдалося скопіювати автоматично — натисніть «Скопіювати» біля промпту.') +
+        (w ? '' : ' Браузер заблокував нову вкладку — відкрийте Flow вручну.'), copied);
+}
+
+async function instaDownloadRef(kind) {
+    try {
+        let mime, b64;
+        const file = kind === 'product' ? document.getElementById('instaImgFile').files[0] : null;
+        if (file) {
+            const part = await instaFileToPart(file, 2400);
+            mime = part.mimeType; b64 = part.data;
+        } else {
+            const url = document.getElementById(kind === 'product' ? 'instaImgUrl' : 'instaLogoUrl').value.trim();
+            if (!url) { setInstaFlowStatus(kind === 'product' ? '⚠️ Немає фото товару: вставте посилання або виберіть файл.' : '⚠️ Немає посилання на логотип.', false); return; }
+            setInstaFlowStatus('⏳ Завантажую…');
+            const headers = { 'Content-Type': 'application/json' };
+            let code = ''; try { code = localStorage.getItem('klondajk_image_code') || ''; } catch (e) {}
+            if (code) headers['x-access-code'] = code;
+            const resp = await fetch(REF_IMAGE_SERVER_URL, { method: 'POST', headers, body: JSON.stringify({ url }) });
+            let data = null; try { data = await resp.json(); } catch (e) {}
+            if (resp.status === 401 && data && data.code === 'access') {
+                const entered = window.prompt('Введіть код доступу:');
+                if (entered) { try { localStorage.setItem('klondajk_image_code', entered.trim()); } catch (e) {} return instaDownloadRef(kind); }
+                setInstaFlowStatus('⚠️ Потрібен код доступу.', false); return;
+            }
+            if (!data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + resp.status));
+            mime = data.mimeType; b64 = data.data;
+        }
+        const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const ext = /png/.test(mime) ? 'png' : /webp/.test(mime) ? 'webp' : 'jpg';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        a.download = 'klondajk_' + (kind === 'product' ? 'tovar' : 'logo') + '.' + ext;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        setInstaFlowStatus('✅ ' + (kind === 'product' ? 'Фото товару' : 'Логотип') + ' завантажено — перетягніть файл у Flow.', true);
+    } catch (e) {
+        setInstaFlowStatus('❌ ' + e.message, false);
+    }
 }
 
 // ─── ГЕНЕРАЦІЯ ЗОБРАЖЕННЯ ПРЯМО В ІНСТРУМЕНТІ ─────────────────────────────────
