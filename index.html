@@ -1323,14 +1323,14 @@ async function fetchPageText(url) {
 // тепер є таймаут і одна автоматична повторна спроба.
 const SERVER_TIMEOUT_MS = 150000;
 let lastServerError = '';
-async function callServer(prompt, attempt = 0) {
+async function callServer(prompt, attempt = 0, task = '') {
     const ctrl  = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), SERVER_TIMEOUT_MS);
     try {
         const resp = await fetch(SERVER_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt }),
+            body: JSON.stringify(task ? { prompt, task } : { prompt }),
             signal: ctrl.signal
         });
         let data = null;
@@ -1349,10 +1349,12 @@ async function callServer(prompt, attempt = 0) {
         const msg = `⏳ Сервер/модель перевантажені (${lastServerError}). Повтор ${attempt + 1}/3 через ${delay / 1000} с...`;
         try { if (typeof apSetMsg === 'function') apSetMsg(msg); setStatus(msg, ''); } catch (e) {}
         await new Promise(r => setTimeout(r, delay));
-        return callServer(prompt, attempt + 1);
+        return callServer(prompt, attempt + 1, task);
     }
     return { ok: false, text: '' };
 }
+
+function callServerT(task, prompt) { return callServer(prompt, 0, task); }
 
 // «Будимо» сервер одразу при відкритті сторінки, щоб перший запит не чекав холодного старту.
 // Запит на /health — легка перевірка, що сервер живий.
@@ -1822,7 +1824,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
 
     // Опис УКР
     onStage(1, 'active', '⏳ Генерую HTML-опис (УКР)...');
-    const ua = await callServer(buildPrompt(pageText, managerNotes, noBrand, !isUrl, isUrl ? '' : (source.imageUrl || '')));
+    const ua = await callServerT('desc', buildPrompt(pageText, managerNotes, noBrand, !isUrl, isUrl ? '' : (source.imageUrl || '')));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ua.ok) { onStage(1, 'error', '❌ Помилка генерації УКР — ' + lastServerError); result.error = 'desc_ua_failed'; return result; }
     result.descUA = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
@@ -1830,7 +1832,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
 
     // Опис РУС
     onStage(1, 'active', '⏳ Перекладаю опис (РУС)...');
-    const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand));
+    const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ru.ok) { onStage(1, 'error', '❌ Помилка перекладу РУС — ' + lastServerError); result.error = 'desc_ru_failed'; return result; }
 
@@ -1840,18 +1842,18 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
 
     // SEO УКР
     onStage(2, 'active', '⏳ Генерую SEO-ключі (УКР)...');
-    const seoUa = await callServer(buildSEOPrompt(ua.text, noBrand));
+    const seoUa = await callServerT('seo', buildSEOPrompt(ua.text, noBrand));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (seoUa.ok) { result.seoUA = seoUa.text; partial(); }   // SEO УКР
 
     // SEO РУС — лише якщо є УКР ключі
     if (result.seoUA) {
         onStage(2, 'active', '⏳ Перекладаю SEO-ключі (РУС)...');
-        let seoRu = await callServer(buildTranslateSEOPrompt(result.seoUA));
+        let seoRu = await callServerT('translate', buildTranslateSEOPrompt(result.seoUA));
         if (isCancelled()) { result.error = 'cancelled'; return result; }
         // Retry if key count mismatch
         if (seoRu.ok && countSeoKeys(seoRu.text) !== countSeoKeys(result.seoUA)) {
-            const seoRu2 = await callServer(buildTranslateSEOPrompt(result.seoUA));
+            const seoRu2 = await callServerT('translate', buildTranslateSEOPrompt(result.seoUA));
             if (!isCancelled() && seoRu2.ok) seoRu = seoRu2;
         }
         if (seoRu.ok) { result.seoRU = seoRu.text; partial(); }   // SEO РУС
@@ -1860,7 +1862,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
 
     // Назва
     onStage(3, 'active', '⏳ Генерую найменування...');
-    const nameRes = await callServer(buildNamePrompt(ua.text, result.seoUA, managerNotes, noBrand));
+    const nameRes = await callServerT('name', buildNamePrompt(ua.text, result.seoUA, managerNotes, noBrand));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (nameRes.ok) {
         const lines = nameRes.text.split('\n');
@@ -1943,12 +1945,12 @@ function downloadBatchXLSX() {
     ws['!cols'] = [
         { wch: 14 }, // Артикул
         { wch: 50 }, // URL
-        { wch: 45 }, // Назва UA
         { wch: 45 }, // Назва RU
-        { wch: 80 }, // Опис UA
-        { wch: 80 }, // Опис RU
-        { wch: 60 }, // SEO UA
+        { wch: 45 }, // Назва UA
         { wch: 60 }, // SEO RU
+        { wch: 60 }, // SEO UA
+        { wch: 80 }, // Опис RU
+        { wch: 80 }, // Опис UA
     ];
 
     const wb = XLSX.utils.book_new();
@@ -2505,7 +2507,7 @@ async function generateInstaAll() {
     }
 
     setInstaStatus('⏳ Аналізую товар (бриф для дизайну)...', '');
-    const briefRes = await callServer(buildInstaBriefPrompt(pageText, managerNotes));
+    const briefRes = await callServerT('insta', buildInstaBriefPrompt(pageText, managerNotes));
     const brief = briefRes.ok ? (parseInstaJson(briefRes.text) || {}) : {};
 
     // ІІ-бриф міг не спрацювати / повернути неповний JSON — тоді підставляємо
@@ -2525,7 +2527,7 @@ async function generateInstaAll() {
     showBlock('blockInstaPrompt');
 
     setInstaStatus('⏳ Генерую підпис до посту та хештеги...', '');
-    const capRes = await callServer(buildInstaCaptionPrompt(pageText, managerNotes));
+    const capRes = await callServerT('insta', buildInstaCaptionPrompt(pageText, managerNotes));
     if (capRes.ok) {
         const cap = parseInstaJson(capRes.text);
         if (cap && cap.post) {
@@ -2577,12 +2579,12 @@ async function generate(noBrand) {
     showArticle(extractArticle(pageText));
     setStatus(`⏳ Генерую УКР опис${modeLabel}...`, '');
 
-    const ua = await callServer(buildPrompt(pageText, managerNotes, noBrand, false));
+    const ua = await callServerT('desc', buildPrompt(pageText, managerNotes, noBrand, false));
     if (ua.ok) {
         document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
-        const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand));
+        const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
             document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
@@ -2605,15 +2607,15 @@ async function generateSEO() {
     document.getElementById('saveBtn').disabled = true;
     setStatus('⏳ Генерую SEO-ключі (УКР)...', '');
 
-    const ua = await callServer(buildSEOPrompt(textUA, _noBrandMode));
+    const ua = await callServerT('seo', buildSEOPrompt(textUA, _noBrandMode));
     if (ua.ok) {
         document.getElementById('seoUA').value = ua.text; showBlock('blockSEO-UA');
         setStatus('⏳ Перекладаю SEO-ключі на РУС...', '');
-        let ru = await callServer(buildTranslateSEOPrompt(ua.text));
+        let ru = await callServerT('translate', buildTranslateSEOPrompt(ua.text));
         // Retry if key count mismatch
         if (ru.ok && countSeoKeys(ru.text) !== countSeoKeys(ua.text)) {
             setStatus('⏳ Перекладаю SEO-ключі на РУС (повтор — кількість не збіглась)...', '');
-            const ru2 = await callServer(buildTranslateSEOPrompt(ua.text));
+            const ru2 = await callServerT('translate', buildTranslateSEOPrompt(ua.text));
             if (ru2.ok) ru = ru2;
         }
         if (ru.ok) {
@@ -2637,7 +2639,7 @@ async function generateName() {
     const seoUA        = document.getElementById('seoUA').value;
     const managerNotes = document.getElementById('managerNotes').value.trim();
 
-    const res = await callServer(buildNamePrompt(textUA, seoUA, managerNotes, _noBrandMode));
+    const res = await callServerT('name', buildNamePrompt(textUA, seoUA, managerNotes, _noBrandMode));
     if (res.ok) {
         const lines = res.text.split('\n');
         const nameUA = (lines.find(l => l.startsWith('UA:')) || '').replace('UA:', '').trim().replace(/["«»""]/g, '');
@@ -2720,7 +2722,7 @@ async function runGroup(noBrand) {
         if (!pageText) { failedUrls.push(url); continue; }
 
         setGroupStatus(`⏳ Сторінка ${i + 1} з ${urls.length}: визначаю товари...`, '');
-        const namesRes = await callServer(buildGroupNamesPrompt(pageText));
+        const namesRes = await callServerT('name', buildGroupNamesPrompt(pageText));
         if (namesRes.ok && namesRes.text.trim()) allNamesText.push(namesRes.text.trim());
 
         contextParts.push(`--- Джерело: ${url} ---\n` + truncateForContext(pageText, 5000));
@@ -2748,14 +2750,14 @@ async function runGroup(noBrand) {
     const failNote = failedUrls.length ? ` (не вдалося зчитати: ${failedUrls.length})` : '';
 
     setGroupStatus(`⏳ Пишу узагальнюючий опис групи (УКР)${modeLabel}...`, '');
-    const ua = await callServer(buildGroupDescPrompt(combinedText, namesList, managerNotes, noBrand));
+    const ua = await callServerT('desc', buildGroupDescPrompt(combinedText, namesList, managerNotes, noBrand));
     if (!ua.ok) { setGroupStatus('❌ Помилка при генерації опису групи.', 'err'); lockGroup(false); return; }
 
     document.getElementById('groupDescUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text);
     showBlock('blockGroupUA');
 
     setGroupStatus(`⏳ Перекладаю опис групи на РУС${modeLabel}...`, '');
-    const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand, true));
+    const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand, true));
     if (ru.ok) {
         document.getElementById('groupDescRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text);
         showBlock('blockGroupRU');
@@ -2884,12 +2886,12 @@ async function generateManual(noBrand) {
 
     setStatus(`⏳ Генерую УКР опис за нотатками${modeLabel}...`, '');
     const sourceText = buildManualSourceText(inp);
-    const ua = await callServer(buildPrompt(sourceText, managerNotes, noBrand, true, inp.image));
+    const ua = await callServerT('desc', buildPrompt(sourceText, managerNotes, noBrand, true, inp.image));
     if (ua.ok) {
         document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
-        const ru = await callServer(buildTranslateDescPrompt(ua.text, noBrand));
+        const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
             document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
