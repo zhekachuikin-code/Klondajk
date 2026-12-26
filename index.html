@@ -575,7 +575,7 @@
                     data-guide-text="Завантажте прайс із колонками: Артикул, Найменування, РРЦ, Опис.">📁 Файл (XLS/CSV)</div>
                 <div class="mode-tab" id="tabPromo"  onclick="switchMode('promo')"
                     data-guide-title="📑 Промо-експорт"
-                    data-guide-text="Завантажте експорт з Prom (.xlsx): програма візьме посилання з колонки «Продукт_на_сайті», обробить товари й замінить у файлі лише назви, SEO-ключі та описи (РУС і УКР).">📑 Промо-експорт</div>
+                    data-guide-text="Завантажте експорт з Prom (.xlsx): програма візьме посилання з колонки «Продукт_на_сайті», обробить товари й замінить у файлі лише SEO-ключі та описи (РУС і УКР). Назви не змінюються.">📑 Промо-експорт</div>
                 <div class="mode-tab" id="tabManual" onclick="switchMode('manual')"
                     data-guide-title="✍️ Свій опис"
                     data-guide-text="Генерація за нотатками, введеними вручну: назва, пара характеристик, будь-який неструктурований текст. AI складе повний опис, SEO та назву без вигадок.">✍️ Свій опис</div>
@@ -724,7 +724,7 @@
                 <div class="file-drop" id="promoDrop" onclick="document.getElementById('promoInput').click()">
                     <div class="file-drop-icon">📑</div>
                     <div class="file-drop-text">Натисніть або перетягніть файл експорту сюди</div>
-                    <div class="file-drop-hint">Заміняються лише вміст колонок: Назва_позиції(_укр), Пошукові_запити(_укр), Опис(_укр)</div>
+                    <div class="file-drop-hint">Заміняється лише вміст колонок: Пошукові_запити(_укр) та Опис(_укр). Назви не чіпаємо</div>
                 </div>
                 <input type="file" id="promoInput" accept=".xlsx" style="display:none" onchange="onPromoSelected(event)">
                 <div class="file-selected" id="promoSelected">
@@ -1906,7 +1906,7 @@ function bpDisableControls() {
 const STAGE_LABELS = ['Парсинг', 'Опис УКР/РУС', 'SEO-ключі', 'Назва'];
 
 // ─── CORE: ОБРОБКА ОДНОГО ТОВАРУ ─────────────────────────────────────────────
-async function processProduct(source, managerNotes, noBrand, onStage, isCancelled, onPartial) {
+async function processProduct(source, managerNotes, noBrand, onStage, isCancelled, onPartial, opts) {
     const partial = () => { try { if (onPartial) onPartial(result); } catch (e) { console.warn('onPartial:', e); } };
     const isUrl = typeof source === 'string';
     const url   = isUrl ? source : (source.label || '');
@@ -1965,7 +1965,8 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
     }
     onStage(2, 'done');
 
-    // Назва
+    // Назва (у режимі «Промо-експорт» назви не змінюються — крок пропускається)
+    if (opts && opts.skipName) { onStage(3, 'done'); result.ok = true; return result; }
     onStage(3, 'active', '⏳ Генерую найменування...');
     const nameRes = await callServerT('name', buildNamePrompt(ua.text, result.seoUA, managerNotes, noBrand));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
@@ -2168,7 +2169,7 @@ async function runFileBatch() {
 
 // ─── ПРОМО-ЕКСПОРТ (виправлення колонок прямо у файлі Prom) ───────────────────
 // Файл Prom не перезбирається: у ZIP змінюється лише XML листа товарів, і в ньому —
-// лише 6 комірок обробленого рядка. Лист груп, шапка й усі інші комірки лишаються як були.
+// лише 4 комірки обробленого рядка (SEO і описи). Назви товарів не змінюються ніколи. Лист груп, шапка й усі інші комірки лишаються як були.
 const PROMO_COLS = {
     nameRU: 'Назва_позиції',        nameUA: 'Назва_позиції_укр',
     seoRU:  'Пошукові_запити',      seoUA:  'Пошукові_запити_укр',
@@ -2309,7 +2310,7 @@ function promoValidate(res) {
         };
         return map[res.error] || ('Помилка: ' + (res.error || 'невідома'));
     }
-    const fields = [['nameRU', 'Назва РУС'], ['nameUA', 'Назва УКР'], ['seoRU', 'SEO РУС'], ['seoUA', 'SEO УКР'], ['descRU', 'Опис РУС'], ['descUA', 'Опис УКР']];
+    const fields = [['seoRU', 'SEO РУС'], ['seoUA', 'SEO УКР'], ['descRU', 'Опис РУС'], ['descUA', 'Опис УКР']];
     const missing = fields.filter(([k]) => !String(res[k] || '').trim()).map(([, t]) => t);
     if (missing.length) return 'Не отримано: ' + missing.join(', ');
     const tooLong = fields.filter(([k]) => String(res[k]).length > PROMO_CELL_LIMIT).map(([k, t]) => t + ' (' + String(res[k]).length + ' симв.)');
@@ -2356,7 +2357,7 @@ async function runPromo() {
             fail('Порожнє або некоректне посилання');
         } else {
             const onStage = (si, state) => bpSetItem(i, state === 'error' ? 'error' : 'active', (state === 'error' ? '❌ ' : '⏳ ') + (STAGE_LABELS[si] || ''));
-            const res = await processProduct(it.url, managerNotes, false, onStage, () => batchCancelled);
+            const res = await processProduct(it.url, managerNotes, false, onStage, () => batchCancelled, null, { skipName: true });
             if (res.error === 'cancelled') { bpSetItem(i, '', 'скасовано'); }
             else {
                 const reason = promoValidate(res);
@@ -2364,7 +2365,6 @@ async function runPromo() {
                 else {
                     const L = promo.letters;
                     const patched = promoPatchRow(promo.sheetXml, it.row, {
-                        [L.nameRU]: res.nameRU, [L.nameUA]: res.nameUA,
                         [L.seoRU]:  res.seoRU,  [L.seoUA]:  res.seoUA,
                         [L.descRU]: res.descRU, [L.descUA]: res.descUA
                     });
