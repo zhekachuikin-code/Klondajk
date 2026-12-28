@@ -1206,7 +1206,7 @@ const SERVER_URL = 'https://gemini-api-server-dnzk.onrender.com/api/generate';
 const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbx3b_BRmho7WlhikQ80U1gOjWUXxBqZZiSzP7HfWR-NxZOLKpPQXxadDjtV4iIzCQ1GbA/exec';
 
 // ─── HTML стилі для опису (шаблон Клондайк) ───────────────────────────────────
-const KLONDAIK_STYLES = `<promhtml>
+let KLONDAIK_STYLES = `<promhtml>
 <style type="text/css">
 .wrapper{font-family:'Roboto',Arial,sans-serif;line-height:1.7;color:#2d3748;margin:0 auto;padding:30px;background:rgba(255,255,255,0.6);backdrop-filter:blur(12px);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.1);}
 .section{margin-bottom:40px;background:rgba(255,255,255,0.5);backdrop-filter:blur(8px);border-radius:12px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,0.08);}
@@ -3606,6 +3606,110 @@ function clearNotes() { document.getElementById('managerNotes').value = ''; onNo
 
     window.addEventListener('scroll', () => { if (currentTarget) positionGuide(currentTarget); }, true);
     window.addEventListener('resize', () => { if (currentTarget) positionGuide(currentTarget); });
+})();
+</script>
+<style>
+#uniSwitch{display:flex;gap:8px;margin-bottom:12px}#uniSwitch button,#uniBox button{cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text)}
+#uniSwitch button.on{border-color:var(--green);color:var(--green)}
+#uniBox{margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}#uniBox[hidden]{display:none}
+#uniBox label{font-size:12px;color:var(--text-muted)}#uniBox input,#uniBox select{width:100%;box-sizing:border-box;padding:8px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px}
+#uniBox .row{display:flex;gap:4px}#uniBox input[type=color]{width:44px;padding:0;height:36px}#uniBox .wide{grid-column:1/-1}
+</style>
+<script>
+(() => {
+const KEY='uni_profiles_v1', KLOGO='https://images.prom.ua/4287919640_w250_h100_klondajk.jpg';
+const BASE=KLONDAIK_STYLES, orig={call:callServer,fix:fixBuyButton,banner:onBannerChange,tech:buildInstaTechPrompt};
+const FIELDS=[['name','Назва магазину'],['site','Сайт'],['logo','Посилання на логотип'],['main','Основний колір'],['accent','Колір кнопки'],['bg','Фон блоків'],['font','Шрифт'],['tone','Тон тексту'],['theme','Тематика (необов’язково)'],['slogan','Слоган (необов’язково)'],['btnUA','Кнопка УКР'],['btnRU','Кнопка РУС']];
+const blank=()=>({name:'Мій магазин',site:'',logo:'',main:'#2b6cb0',accent:'#3182ce',bg:'#ffffff',font:'Roboto',tone:'дружній, експертний',theme:'',slogan:'',btnUA:'Купити зараз',btnRU:'Купить сейчас',bannerUA:'',bannerRU:''});
+let db={list:[],cur:0,on:false};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+if(!db.list.length)db.list=[Object.assign(blank(),{name:'Клондайк',logo:KLOGO,builtin:true})];
+const P=()=>db.list[db.cur]||db.list[0];
+const active=()=>db.on&&!P().builtin;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d;
+const logo=p=>/^https?:\/\//i.test(p.logo)?p.logo.replace(/"/g,'%22'):'';
+function styles(){
+  const p=P(),m=hex(p.main,'#2b6cb0'),a=hex(p.accent,m),b=hex(p.bg,'#ffffff'),f=(p.font||'Roboto').replace(/[^\p{L}\p{N} -]/gu,'');
+  const imp=`@import url('https://fonts.googleapis.com/css2?family=${f.replace(/ /g,'+')}&display=swap');\n`;
+  return BASE.replace('<style type="text/css">\n','<style type="text/css">\n'+imp)
+    .replace("'Roboto'",`'${f}'`).replace(/#2b6cb0,#3182ce/g,`${a},${a}`).replace(/#2c5282,#2b6cb0/g,`${a},${a}`)
+    .replace(/#2b6cb0/g,m).replace(/rgba\(255,255,255,0\.[456]\)/g,b+'b3').replace(/#e6fffa|rgba\(235,248,255,0\.6\)/g,m+'14').replace(/#b2f5ea/g,m+'40');
+}
+function apply(){
+  KLONDAIK_STYLES=active()?styles():BASE;
+  const p=P(),il=document.getElementById('instaLogoUrl'); il.value=active()?logo(p):KLOGO;
+  for(const L of ['UA','RU']){let v='';try{v=localStorage.getItem('klondaik_banner'+L)||''}catch(e){} document.getElementById('banner'+L).value=active()?p['banner'+L]||'':v;}
+}
+callServer=function(prompt,attempt=0,task=''){
+  if(active()&&!prompt.startsWith('[UNI]')){
+    const p=P();
+    prompt='[UNI] Магазин: '+p.name+'. Тон тексту: '+p.tone+'. Тематика: '+(p.theme||'визнач сам за даними товару')+'. Ці вимоги мають пріоритет над згадками про інший тон чи тематику нижче.\n\n'
+      +prompt.split(KLOGO).join(logo(p)).replace(/Клондайк(у|а|ом)?/g,()=>p.name);
+  }
+  return orig.call(prompt,attempt,task);
+};
+fixBuyButton=function(html,lang){
+  let h=orig.fix(html,lang); if(!active())return h;
+  const p=P(),ru=lang==='ru'||(!lang&&/Купить/.test(h));
+  h=h.replace(/(<a\s+class="buy-now-button"[^>]*>)[\s\S]*?<\/a>/g,(x,o)=>o+esc(ru?p.btnRU:p.btnUA)+'</a>');
+  h=h.replace(/<div class="brand-logo-floating">[\s\S]*?<\/div>/g,'');
+  const tail=(p.slogan?`<p style="text-align:center">${esc(p.slogan)}</p>`:'')+(logo(p)?`<div class="brand-logo-floating"><img src="${logo(p)}" alt="${esc(p.name)}"></div>`:'');
+  const end=h.lastIndexOf('</div>'); return end<0?h+tail:h.slice(0,end)+tail+h.slice(end);
+};
+onBannerChange=function(){
+  if(!active())return orig.banner();
+  P().bannerUA=document.getElementById('bannerUA').value;P().bannerRU=document.getElementById('bannerRU').value;save();
+};
+buildInstaTechPrompt=function(brief,ct,fmt,shop,scene){
+  if(!active())return orig.tech(brief,ct,fmt,shop,scene);
+  const p=P();
+  return orig.tech(Object.assign({},brief,{colors:p.main+', '+p.accent+', '+p.bg}),ct,fmt,p.name,scene).replace(/Купити зараз/g,()=>p.btnUA);
+};
+async function detect(){
+  const p=P(),st=document.getElementById('uniStatus'); let url=p.site.trim(); if(!url)return st.textContent='Вкажіть адресу сайту.';
+  if(!/^https?:/i.test(url))url='https://'+url;
+  st.textContent='⏳ Читаю сайт...';
+  try{
+    const r=await fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'html'}}); if(!r.ok)throw 0;
+    const d=new DOMParser().parseFromString(await r.text(),'text/html'),found=[];
+    const abs=u=>{try{return new URL(u,url).href}catch(e){return''}};
+    const count={};
+    const css=[...d.querySelectorAll('style')].map(e=>e.textContent).concat([...d.querySelectorAll('[style]')].map(e=>e.getAttribute('style'))).join(' ');
+    (css.match(/#[0-9a-f]{6}\b/gi)||[]).forEach(c=>{const n=[1,3,5].map(i=>parseInt(c.substr(i,2),16));if(Math.max(...n)-Math.min(...n)>60){c=c.toLowerCase();count[c]=(count[c]||0)+1}});
+    const top=Object.keys(count).sort((a,b)=>count[b]-count[a]);
+    const theme=d.querySelector('meta[name=theme-color]')?.content;
+    if(/^#[0-9a-f]{6}$/i.test(theme))top.unshift(theme.toLowerCase());
+    if(top.length){p.main=top[0];p.accent=top.find(c=>c!==top[0])||top[0];found.push('кольори')}
+    const fam=d.querySelector('link[href*="fonts.googleapis.com/css"]')?.getAttribute('href').match(/family=([^:&|]+)/);
+    if(fam){p.font=decodeURIComponent(fam[1].replace(/\+/g,' '));found.push('шрифт')}
+    const img=[...d.querySelectorAll('img')].find(i=>/logo|лого/i.test(i.outerHTML));
+    const src=img?.getAttribute('data-src')||img?.getAttribute('src')||d.querySelector('meta[property="og:image"]')?.content||d.querySelector('link[rel*="icon"]')?.getAttribute('href');
+    if(src){p.logo=abs(src);found.push('логотип')}
+    save();render();apply();
+    document.getElementById('uniStatus').textContent=found.length?'Визначено: '+found.join(', ')+'. Перевірте й за потреби виправте.':'Нічого не визначено, заповніть поля вручну.';
+  }catch(e){st.textContent='Не вдалося прочитати сайт. Заповніть поля вручну.'}
+}
+const sw=document.createElement('div');sw.id='uniSwitch';
+sw.innerHTML='<button>Клондайк</button><button>🏪 Універсальний</button>';
+const box=document.createElement('div');box.id='uniBox';
+document.querySelector('.mode-tabs').before(sw,box);
+function render(){
+  const p=P();[...sw.children].forEach((b,i)=>b.classList.toggle('on',!!i===db.on));box.hidden=!db.on;
+  box.innerHTML=`<div class="wide row"><select id="uniSel">${db.list.map((x,i)=>`<option value="${i}" ${i===db.cur?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button id="uniAdd">+ Новий</button>${p.builtin?'':'<button id="uniDel">Видалити</button>'}</div>`
+   +(p.builtin?'<div class="wide">Стандартне оформлення «Клондайк». Для іншого магазину натисніть «+ Новий».</div>':
+   FIELDS.map(([k,t])=>`<label>${t}<div class="row"><input data-k="${k}" value="${esc(p[k])}">${['main','accent','bg'].includes(k)?`<input type="color" data-k="${k}" value="${hex(p[k],'#ffffff')}">`:''}</div></label>`).join('')
+   +'<div class="wide"><button id="uniDet">🔍 Визначити з сайту</button> <span id="uniStatus">Спрацьовує не на всіх сайтах. Не перемикайте профіль під час генерації.</span></div>');
+  const q=id=>box.querySelector('#'+id);
+  q('uniSel').onchange=e=>{db.cur=+e.target.value;save();render();apply()};
+  q('uniAdd').onclick=()=>{db.list.push(blank());db.cur=db.list.length-1;save();render();apply()};
+  if(q('uniDel'))q('uniDel').onclick=()=>{if(!q('uniDel').dataset.sure){q('uniDel').dataset.sure=1;q('uniDel').textContent='Точно видалити?';return}db.list.splice(db.cur,1);db.cur=0;save();render();apply()};
+  if(q('uniDet'))q('uniDet').onclick=detect;
+  box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{p[el.dataset.k]=el.value.trim();save();apply();box.querySelectorAll(`[data-k="${el.dataset.k}"]`).forEach(o=>o.value=el.value);if(el.dataset.k==='name')q('uniSel').selectedOptions[0].textContent=el.value});
+}
+[...sw.children].forEach((b,i)=>b.onclick=()=>{db.on=!!i;save();render();apply()});
+render(); document.addEventListener('DOMContentLoaded',()=>setTimeout(apply,0));
 })();
 </script>
 </body>
