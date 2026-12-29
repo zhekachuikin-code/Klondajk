@@ -418,6 +418,15 @@
         .bp-item.error .bp-item-stage { color: #f87171; }
         .bp-item-article { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); white-space: nowrap; }
 
+        .uni-banner { font-family:'Syne',sans-serif; font-weight:700; font-size:14px; color:var(--accent); margin-bottom:10px; }
+        .uni-row { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+        .uni-select { width:100%; padding:10px; border-radius:8px; background:var(--surface2); color:var(--text); border:1px solid var(--border2); font-size:13px; }
+        .uni-row select { flex:1; min-width:200px; padding:10px; border-radius:8px; background:var(--surface2); color:var(--text); border:1px solid var(--border2); }
+        .uni-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        @media(max-width:700px){ .uni-grid { grid-template-columns:1fr; } }
+        .uni-pills { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 4px; padding-top:14px; border-top:1px solid var(--border2); }
+        .uni-pill { padding:8px 14px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--text-muted); cursor:pointer; font-size:13px; }
+        .uni-pill.active { background:rgba(249,115,22,0.15); color:#f97316; border-color:#f97316; }
         .bp-download-btn {
             display: none; align-items: center; justify-content: center; gap: 8px;
             padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer;
@@ -570,12 +579,12 @@
                 <div class="mode-tab" id="tabBatch"  onclick="switchMode('batch')"
                     data-guide-step="6" data-guide-title="📦 Список посилань"
                     data-guide-text="Вставте кілька URL (кожне з нового рядка) — обробка пройде по черзі.">📦 Список посилань</div>
-                <div class="mode-tab" id="tabFile"   onclick="switchMode('file')"
-                    data-guide-step="7" data-guide-title="📁 Файл XLS/CSV"
-                    data-guide-text="Завантажте прайс із колонками: Артикул, Найменування, РРЦ, Опис.">📁 Файл (XLS/CSV)</div>
                 <div class="mode-tab" id="tabPromo"  onclick="switchMode('promo')"
                     data-guide-title="📑 Промо-експорт"
                     data-guide-text="Завантажте експорт з Prom (.xlsx): програма візьме посилання з колонки «Продукт_на_сайті», обробить товари й замінить у файлі лише SEO-ключі та описи (РУС і УКР). Назви не змінюються.">📑 Промо-експорт</div>
+                <div class="mode-tab" id="tabUniversal" onclick="switchMode('universal')"
+                    data-guide-title="🏪 Універсальний"
+                    data-guide-text="Для будь-якого магазину: кольори, логотип, шрифт і тон беруться з профілю магазину (можна визначити за посиланням на сайт). Працює для одного товару, списку, Промо-експорту та Instagram.">🏪 Універсальний</div>
                 <div class="mode-tab" id="tabManual" onclick="switchMode('manual')"
                     data-guide-title="✍️ Свій опис"
                     data-guide-text="Генерація за нотатками, введеними вручну: назва, пара характеристик, будь-який неструктурований текст. AI складе повний опис, SEO та назву без вигадок.">✍️ Свій опис</div>
@@ -585,6 +594,50 @@
             </div>
 
             <!-- ─── Один товар ─── -->
+            <!-- ─── Універсальний (профілі магазинів) ─── -->
+            <div class="mode-panel" id="panelUniversal">
+                <div class="uni-banner" id="storeBanner">Активний магазин</div>
+                <div class="uni-row">
+                    <select id="storeSelect" onchange="storeSelectChanged()"></select>
+                    <button class="btn btn-ghost" onclick="storeAdd()">➕ Новий магазин</button>
+                    <button class="btn btn-ghost" onclick="storeDelete()">🗑 Видалити</button>
+                </div>
+                <div class="uni-grid">
+                    <div><div class="card-label">Назва магазину</div><input type="text" id="stName" placeholder="Назва"></div>
+                    <div><div class="card-label">Сайт магазину</div>
+                        <div class="input-row"><input type="text" id="stSite" placeholder="https://myshop.com.ua">
+                        <button class="btn btn-ghost" id="storeDetectBtn" style="flex:none;white-space:nowrap;" onclick="storeDetectFromSite()">🔍 Визначити з сайту</button>
+                        <button class="btn btn-ghost" style="flex:none;white-space:nowrap;" onclick="document.getElementById('storeImgInput').click()" title="Завантажте скріншот сайту або логотип — кольори визначаться за картинкою">🖼 З картинки</button>
+                        <input type="file" id="storeImgInput" accept="image/*" style="display:none" onchange="storeDetectFromImage(event)"></div></div>
+                    <div style="grid-column:1/-1"><div class="card-label">Логотип (посилання на картинку)</div><input type="text" id="stLogo" placeholder="https://.../logo.png (якщо порожньо — логотип у описі не буде)"></div>
+                    <div><div class="card-label">Основний колір (заголовки, кнопка)</div>
+                        <div class="input-row"><input type="color" id="stPrimaryPick" style="width:48px;flex:none;padding:2px;"><input type="text" id="stPrimary" placeholder="#2b6cb0"></div></div>
+                    <div><div class="card-label">Акцентний колір (блок «Порада»)</div>
+                        <div class="input-row"><input type="color" id="stAccentPick" style="width:48px;flex:none;padding:2px;"><input type="text" id="stAccent" placeholder="#f28c28"></div></div>
+                    <div><div class="card-label">Шрифт</div><input type="text" id="stFont" placeholder="Roboto, Montserrat… (порожньо — за замовчуванням)"></div>
+                    <div><div class="card-label">Слоган (необов'язково)</div><input type="text" id="stSlogan" placeholder="Напр.: Якість, перевірена часом"></div>
+                    <div><div class="card-label">Тематика магазину</div><input type="text" id="stTopic" placeholder="Порожньо = визначати автоматично за товаром"></div>
+                    <div><div class="card-label">Тон тексту</div><input type="text" id="stTone" placeholder="Напр.: дружній, експертний, строгий"></div>
+                    <div><div class="card-label">Стиль оформлення опису</div>
+                        <select id="stLook" class="uni-select">
+                            <option value="modern">✨ Сучасний — іконки, кругла кнопка, смуги в таблиці</option>
+                            <option value="bold">🎨 Яскравий — кольорові заголовки-плашки</option>
+                            <option value="minimal">▫️ Мінімалізм — плоский, без іконок</option>
+                            <option value="classic">🏛 Класичний — як у «Клондайку»</option>
+                        </select></div>
+                    <div><div class="card-label">Плашки переваг магазину (через кому, УКР)</div><input type="text" id="stPerks" placeholder="Напр.: Доставка по Україні, Гарантія повернення, Оплата при отриманні"></div>
+                    <div><div class="card-label">Кнопка (УКР)</div><input type="text" id="stBtnUA"></div>
+                    <div><div class="card-label">Кнопка (РУС)</div><input type="text" id="stBtnRU"></div>
+                </div>
+                <div class="batch-hint" id="storeDetectNote">Налаштування зберігаються автоматично. Шрифт працює, лише якщо він є на сторінці Prom (інакше буде запасний).</div>
+                <div class="uni-pills">
+                    <button class="uni-pill active" data-sub="single" onclick="uniSubSwitch('single')">🔗 Один товар</button>
+                    <button class="uni-pill" data-sub="batch"  onclick="uniSubSwitch('batch')">📦 Список посилань</button>
+                    <button class="uni-pill" data-sub="promo"  onclick="uniSubSwitch('promo')">📑 Промо-експорт</button>
+                    <button class="uni-pill" data-sub="insta"  onclick="uniSubSwitch('insta')">📸 Instagram</button>
+                </div>
+            </div>
+
             <div class="mode-panel active" id="panelSingle">
                 <div class="card-label">Посилання на товар</div>
                 <div class="input-row">
@@ -682,42 +735,6 @@
                 <div id="batchStatus"></div>
             </div>
 
-            <!-- ─── Файл ─── -->
-            <div class="mode-panel" id="panelFile">
-                <div class="card-label">Файл зі списком товарів (.xls, .xlsx, .csv)</div>
-                <div class="file-drop" id="fileDrop" onclick="document.getElementById('fileInput').click()"
-                    data-guide-step="7" data-guide-title="📁 Файл XLS/CSV"
-                    data-guide-text="Натисніть, щоб обрати прайс із колонками: Артикул, Найменування/Назва, РРЦ, Опис (необов'язково).">
-                    <div class="file-drop-icon">📁</div>
-                    <div class="file-drop-text">Натисніть або перетягніть файл сюди</div>
-                    <div class="file-drop-hint">Колонки: Артикул, Найменування/Назва, РРЦ, Опис (необов'язково)</div>
-                </div>
-                <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" onchange="onFileSelected(event)">
-                <div class="file-selected" id="fileSelected">
-                    <span>📄</span>
-                    <span class="file-selected-name" id="fileSelectedName"></span>
-                    <button class="file-remove" onclick="clearFile()">✕</button>
-                </div>
-                <div class="batch-hint" id="fileCount" style="display:none;"></div>
-                <div class="preview-table-wrap" id="filePreviewWrap" style="display:none;">
-                    <table class="preview-table">
-                        <thead><tr><th>Артикул</th><th>Найменування</th><th>РРЦ</th><th>Опис (джерело)</th></tr></thead>
-                        <tbody id="filePreviewBody"></tbody>
-                    </table>
-                </div>
-                <div class="action-row">
-                    <button class="btn btn-batch" id="fileBtn" onclick="runFileBatch()" disabled
-                        data-guide-step="7" data-guide-title="📁 Обробити товари з файлу"
-                        data-guide-text="Обробляє всі товари зі завантаженого файлу XLS/CSV: генерує опис, SEO-ключі та назву для кожного рядка.">📁 Обробити товари з файлу</button>
-                    <a href="https://docs.google.com/spreadsheets/d/1SFM1bSNCnKe4rU_J9xfQ2f7mfjx-5ku3ExkDuP13Obw/edit"
-                       target="_blank" class="btn btn-ghost"
-                       data-guide-title="📋 Відкрити таблицю"
-                       data-guide-text="Відкриває Google Таблицю, куди зберігаються усі згенеровані дані, в новій вкладці.">📋 Відкрити таблицю</a>
-                </div>
-                <div id="fileStatus"></div>
-            </div>
-
-            <!-- ─── Свій опис (ручні нотатки) ─── -->
             <!-- ─── Промо-експорт ─── -->
             <div class="mode-panel" id="panelPromo">
                 <div class="card-label">Експорт товарів з Prom (.xlsx) — беремо посилання з колонки «Продукт_на_сайті»</div>
@@ -1206,7 +1223,7 @@ const SERVER_URL = 'https://gemini-api-server-dnzk.onrender.com/api/generate';
 const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbx3b_BRmho7WlhikQ80U1gOjWUXxBqZZiSzP7HfWR-NxZOLKpPQXxadDjtV4iIzCQ1GbA/exec';
 
 // ─── HTML стилі для опису (шаблон Клондайк) ───────────────────────────────────
-let KLONDAIK_STYLES = `<promhtml>
+const KLONDAIK_STYLES = `<promhtml>
 <style type="text/css">
 .wrapper{font-family:'Roboto',Arial,sans-serif;line-height:1.7;color:#2d3748;margin:0 auto;padding:30px;background:rgba(255,255,255,0.6);backdrop-filter:blur(12px);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.1);}
 .section{margin-bottom:40px;background:rgba(255,255,255,0.5);backdrop-filter:blur(8px);border-radius:12px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,0.08);}
@@ -1243,8 +1260,8 @@ let KLONDAIK_STYLES = `<promhtml>
 
 // ─── POST-PROCESS: завжди href="#" у кнопці "Перейти до вибору" ───────────────
 function fixBuyButton(html, lang) {
-    return fixPhotoBlock(html.replace(/<a\s+class="buy-now-button"\s+href="[^"]*"/g,
-                        '<a class="buy-now-button" href="#"'), lang);
+    return decorateStore(fixPhotoBlock(html.replace(/<a\s+class="buy-now-button"\s+href="[^"]*"/g,
+                        '<a class="buy-now-button" href="#"'), lang));
 }
 
 // ─── Банер замість фото (окремо для УКР / РУС) ────────────────────────────────
@@ -1315,13 +1332,7 @@ let batchPauseResolve = null;
 let fileRows          = [];
 let batchResults      = [];   // збір результатів для XLSX
 
-// ─── MODE TABS ─────────────────────────────────────────────────────────────────
-function switchMode(mode) {
-    ['single','group','batch','file','promo','manual','insta'].forEach(m => {
-        document.getElementById('tab' + m.charAt(0).toUpperCase() + m.slice(1)).classList.toggle('active', m === mode);
-        document.getElementById('panel' + m.charAt(0).toUpperCase() + m.slice(1)).classList.toggle('active', m === mode);
-    });
-}
+// ─── MODE TABS (див. блок «Універсальна вкладка») ─────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
     const ta = document.getElementById('batchLinks');
@@ -1333,15 +1344,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (gta) gta.addEventListener('input', () => {
         const urls = parseBatchLinks(gta.value);
         document.getElementById('groupLinksCount').textContent = urls.length + ' посилань у списку';
-    });
-    // drag-drop for file
-    const drop = document.getElementById('fileDrop');
-    drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('dragover'); });
-    drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
-    drop.addEventListener('drop', e => {
-        e.preventDefault(); drop.classList.remove('dragover');
-        const f = e.dataTransfer.files[0];
-        if (f) { document.getElementById('fileInput').files = e.dataTransfer.files; onFileSelected({ target: { files: [f] } }); }
     });
 });
 
@@ -1378,6 +1380,7 @@ function showArticle(value) {
 }
 
 function lockAll(lock) {
+    appBusy = !!lock;
     ['autoBtn','genBtn','noBrandBtn','seoBtn','nameBtn','saveBtn','batchBtn','fileBtn','promoBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = lock;
@@ -1429,6 +1432,7 @@ async function fetchPageText(url) {
 const SERVER_TIMEOUT_MS = 150000;
 let lastServerError = '';
 async function callServer(prompt, attempt = 0, task = '') {
+    if (attempt === 0) prompt = storePrompt(prompt);
     const ctrl  = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), SERVER_TIMEOUT_MS);
     try {
@@ -1932,7 +1936,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
     const ua = await callServerT('desc', buildPrompt(pageText, managerNotes, noBrand, !isUrl, isUrl ? '' : (source.imageUrl || '')));
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ua.ok) { onStage(1, 'error', '❌ Помилка генерації УКР — ' + lastServerError); result.error = 'desc_ua_failed'; return result; }
-    result.descUA = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
+    result.descUA = getDescStyles() + fixBuyButton(ua.text, 'ua');
     partial();   // УКР опис одразу на екран
 
     // Опис РУС
@@ -1941,7 +1945,7 @@ async function processProduct(source, managerNotes, noBrand, onStage, isCancelle
     if (isCancelled()) { result.error = 'cancelled'; return result; }
     if (!ru.ok) { onStage(1, 'error', '❌ Помилка перекладу РУС — ' + lastServerError); result.error = 'desc_ru_failed'; return result; }
 
-    result.descRU = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
+    result.descRU = getDescStyles() + fixBuyButton(ru.text, 'ru');
     onStage(1, 'done');
     partial();   // РУС опис
 
@@ -2013,7 +2017,9 @@ async function runAuto() {
 
     showLastResultInMainFields(res);
     apSetMsg('✅ Все готово! Для запису в таблицю натисніть «📊 В таблицю».');
-    setStatus(`✅ Авто-режим завершено! Артикул: ${res.article}`, 'ok');
+    { const _iss = descReadabilityIssue(res.descUA) || descReadabilityIssue(res.descRU);
+      if (_iss) setStatus('⚠️ Готово, але ' + _iss + '. Змініть кольори магазину або перегенеруйте опис.', 'err');
+      else setStatus(`✅ Авто-режим завершено! Артикул: ${res.article}`, 'ok'); }
     lockAll(false);
     document.getElementById('seoBtn').disabled  = false;
     document.getElementById('nameBtn').disabled = false;
@@ -2088,6 +2094,7 @@ async function runBatch() {
         bpSetItem(i, 'active', 'старт...');
         const onStage = (si, state) => bpSetItem(i, state === 'error' ? 'error' : 'active', (state === 'error' ? '❌ ' : '⏳ ') + (STAGE_LABELS[si] || ''));
         const res = await processProduct(urls[i], managerNotes, false, onStage, () => batchCancelled);
+        if (res.ok) { const iss = descReadabilityIssue(res.descUA) || descReadabilityIssue(res.descRU); if (iss) { res.ok = false; res.error = iss; } }
         if (res.ok) {
             bpSetItem(i, 'done', '✓ готово', res.article);
             done++; lastOk = res; batchResults.push(res);
@@ -2166,6 +2173,531 @@ async function runFileBatch() {
     else                  setFileStatus(`⚠️ Завершено з помилками. Успішно: ${done}, помилок: ${errors}, з ${items.length}.`, '');
     lockAll(false);
 }
+
+// ─── УНІВЕРСАЛЬНА ВКЛАДКА: ПРОФІЛІ МАГАЗИНІВ ──────────────────────────────────
+// Поки відкрита вкладка «Універсальний», усі режими працюють з оформленням і текстом
+// вибраного магазину. В інших вкладках — як раніше (Клондайк).
+const STORE_LS_KEY = 'klondaik_store_profiles_v1';
+const STORE_LS_ACTIVE = 'klondaik_store_active_v1';
+const KL_LOGO_URL = 'https://images.prom.ua/4287919640_w250_h100_klondajk.jpg';
+let storeProfiles = [];
+let storeActiveId = '';
+let currentMode = 'single';
+let uniSub = 'single';
+let appBusy = false;
+
+function storeLoad() {
+    try { storeProfiles = JSON.parse(localStorage.getItem(STORE_LS_KEY) || '[]') || []; } catch (e) { storeProfiles = []; }
+    try { storeActiveId = localStorage.getItem(STORE_LS_ACTIVE) || ''; } catch (e) { storeActiveId = ''; }
+}
+function storeSave() {
+    try { localStorage.setItem(STORE_LS_KEY, JSON.stringify(storeProfiles)); localStorage.setItem(STORE_LS_ACTIVE, storeActiveId); } catch (e) {}
+}
+function storeCurrent() { return storeProfiles.find(p => p.id === storeActiveId) || null; }
+// Профіль діє лише у вкладці «Універсальний»
+function getActiveStore() { return currentMode === 'universal' ? storeCurrent() : null; }
+
+function storeNewProfile(name) {
+    return { id: 's' + Date.now(), name: name || 'Новий магазин', site: '', logo: '', primary: '#2b6cb0', accent: '#f28c28',
+             font: '', topic: '', tone: '', slogan: '', btnUA: 'Купити зараз', btnRU: 'Купить сейчас', look: 'modern', perks: '' };
+}
+const STORE_FIELDS = { stName:'name', stSite:'site', stLogo:'logo', stPrimary:'primary', stAccent:'accent', stFont:'font',
+                       stTopic:'topic', stTone:'tone', stSlogan:'slogan', stBtnUA:'btnUA', stBtnRU:'btnRU', stLook:'look', stPerks:'perks' };
+
+function storeRenderSelect() {
+    const sel = document.getElementById('storeSelect');
+    sel.innerHTML = storeProfiles.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name || 'Без назви') + '</option>').join('');
+    sel.value = storeActiveId;
+}
+function storeFillForm() {
+    const p = storeCurrent(); if (!p) return;
+    for (const id in STORE_FIELDS) document.getElementById(id).value = p[STORE_FIELDS[id]] || (id === 'stLook' ? 'classic' : '');
+    document.getElementById('stPrimaryPick').value = /^#[0-9a-f]{6}$/i.test(p.primary) ? p.primary : '#2b6cb0';
+    document.getElementById('stAccentPick').value  = /^#[0-9a-f]{6}$/i.test(p.accent)  ? p.accent  : '#f28c28';
+    document.getElementById('storeBanner').textContent = 'Активний магазин: ' + (p.name || 'Без назви');
+}
+function storeEnsureOne() {
+    if (!storeProfiles.length) { const p = storeNewProfile('Мій магазин'); storeProfiles.push(p); storeActiveId = p.id; storeSave(); }
+    if (!storeCurrent()) { storeActiveId = storeProfiles[0].id; storeSave(); }
+}
+function storeInitUI() {
+    storeLoad(); storeEnsureOne(); storeRenderSelect(); storeFillForm();
+    for (const id in STORE_FIELDS) {
+        document.getElementById(id).addEventListener('input', () => {
+            const p = storeCurrent(); if (!p) return;
+            p[STORE_FIELDS[id]] = document.getElementById(id).value.trim();
+            if (id === 'stLook') storeSave();
+            if (id === 'stPrimary' && /^#[0-9a-f]{6}$/i.test(p.primary)) document.getElementById('stPrimaryPick').value = p.primary;
+            if (id === 'stAccent'  && /^#[0-9a-f]{6}$/i.test(p.accent))  document.getElementById('stAccentPick').value  = p.accent;
+            if (id === 'stName') { storeRenderSelect(); document.getElementById('storeBanner').textContent = 'Активний магазин: ' + (p.name || 'Без назви'); }
+            storeSave();
+        });
+    }
+    [['stPrimaryPick', 'stPrimary'], ['stAccentPick', 'stAccent']].forEach(([pick, txt]) => {
+        document.getElementById(pick).addEventListener('input', () => {
+            document.getElementById(txt).value = document.getElementById(pick).value;
+            document.getElementById(txt).dispatchEvent(new Event('input'));
+        });
+    });
+}
+function storeSelectChanged() { storeActiveId = document.getElementById('storeSelect').value; storeSave(); storeFillForm(); syncInstaLogo(); }
+function storeAdd() { const p = storeNewProfile(); storeProfiles.push(p); storeActiveId = p.id; storeSave(); storeRenderSelect(); storeFillForm(); syncInstaLogo(); }
+function storeDelete() {
+    if (storeProfiles.length <= 1) { alert('Має лишитися хоча б один магазин.'); return; }
+    const p = storeCurrent();
+    if (!confirm('Видалити магазин «' + (p.name || '') + '»?')) return;
+    storeProfiles = storeProfiles.filter(x => x.id !== p.id); storeActiveId = storeProfiles[0].id;
+    storeSave(); storeRenderSelect(); storeFillForm(); syncInstaLogo();
+}
+
+// ─── Перевірка читабельності тексту в готовому описі ─────────────────────────
+// Опис відмальовується у прихованому блоці; для кожного видимого тексту рахується контраст
+// «колір тексту / ефективний фон» (WCAG). Контраст нижче 3:1 вважається помилкою.
+function descReadabilityIssue(html) {
+    const host = document.createElement('div');
+    try {
+        host.style.cssText = 'position:fixed;left:-99999px;top:0;width:900px;pointer-events:none;';
+        const root = host.attachShadow({ mode: 'open' });
+        const clean = String(html).replace(/<img\b[^>]*>/gi, '').replace(/<\/?promhtml>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+        root.innerHTML = '<div style="background:#ffffff;color:#000000;font:16px Arial,sans-serif">' + clean + '</div>';   // як на білій сторінці Prom, без успадкування темної теми додатку
+        document.body.appendChild(host);
+        const parse = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null;
+            const v = m[1].split(',').map(x => parseFloat(x)); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+        const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+        const lum = (c) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+        const bgOf = (el) => {
+            const chain = [];
+            for (let n = el; n && n.nodeType === 1; n = n.parentNode) chain.unshift(n);
+            let base = { r: 255, g: 255, b: 255, a: 1 };
+            for (const n of chain) {
+                const cs = getComputedStyle(n);
+                if (/gradient/.test(cs.backgroundImage)) {
+                    const cols = (cs.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(parse).filter(Boolean);
+                    if (cols.length) { base = { r: cols.reduce((a, c) => a + c.r, 0) / cols.length, g: cols.reduce((a, c) => a + c.g, 0) / cols.length, b: cols.reduce((a, c) => a + c.b, 0) / cols.length, a: 1 }; continue; }
+                }
+                const bc = parse(cs.backgroundColor); if (bc && bc.a > 0) base = over(bc, base);
+            }
+            return base;
+        };
+        let worst = null;
+        root.querySelectorAll('*').forEach(el => {
+            if (/^(STYLE|SCRIPT)$/.test(el.tagName)) return;
+            const txt = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
+            if (!txt || !/[\p{L}\p{N}]/u.test(txt) || !el.getClientRects().length) return;
+            const cs = getComputedStyle(el);
+            if (cs.visibility === 'hidden') return;
+            const bg = bgOf(el); const fg = over(parse(cs.color) || { r: 0, g: 0, b: 0, a: 1 }, bg);
+            const l1 = lum(fg), l2 = lum(bg); const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            if (ratio < 3 && (!worst || ratio < worst.ratio)) worst = { ratio, txt };
+        });
+        return worst ? 'Нечитабельний текст (контраст ' + worst.ratio.toFixed(1) + ':1): «' + worst.txt.slice(0, 40) + '»' : '';
+    } catch (e) { console.warn('readability check:', e); return ''; }
+    finally { host.remove(); }
+}
+
+// ─── Кольорові утиліти та генерація стилів опису ─────────────────────────────
+function hexToRgb(h) {
+    h = String(h || '').trim().replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function rgbToHex(r, g, b) { return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+function mixHex(hex, withRgb, k) {            // k = частка кольору withRgb
+    const c = hexToRgb(hex); if (!c) return hex;
+    return rgbToHex(c[0] + (withRgb[0] - c[0]) * k, c[1] + (withRgb[1] - c[1]) * k, c[2] + (withRgb[2] - c[2]) * k);
+}
+const tintHex  = (hex, k) => mixHex(hex, [255, 255, 255], k);
+const shadeHex = (hex, k) => mixHex(hex, [0, 0, 0], k);
+function hexRgba(hex, a) { const c = hexToRgb(hex) || [0, 0, 0]; return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+    if (mx !== mn) {
+        const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+    }
+    return { h, s, l };
+}
+
+// Колір тексту (білий або темний), що читається на заданому тлі
+function onColor(bg) {
+    const c = hexToRgb(bg); if (!c) return '#ffffff';
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.0597) ? '#ffffff' : '#111827';   // білий, якщо контрастніший за майже-чорний (#111827)
+}
+function contrastHex(a, b) {
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const L = h => { const c = hexToRgb(h) || [0, 0, 0]; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+// Затемнює колір, поки він не стане читабельним на світлому тлі
+function darkenForText(hex, bgHex) {
+    let k = 0.3, c = shadeHex(hex, k);
+    while (contrastHex(c, bgHex) < 5 && k < 0.9) { k += 0.1; c = shadeHex(hex, k); }
+    return c;
+}
+function buildStoreStyles(S) {
+    const P = hexToRgb(S.primary) ? S.primary : '#2b6cb0';
+    const A = hexToRgb(S.accent)  ? S.accent  : '#f28c28';
+    const map = [
+        ['#2c5282', '@@PD@@', shadeHex(P, 0.22)],
+        ['#3182ce', '@@PL@@', tintHex(P, 0.18)],
+        ['#2b6cb0', '@@P@@',  P],
+        ['#e6fffa', '@@PT1@@', tintHex(P, 0.9)],
+        ['#b2f5ea', '@@PT2@@', tintHex(P, 0.72)],
+        ['rgba(235,248,255,0.6)', '@@PT3@@', hexRgba(tintHex(P, 0.92), 0.6)],
+        ['#f28c28', '@@A@@',  A],
+        ['#d35400', '@@AD@@', shadeHex(A, 0.2)],
+        ['#5c3b00', '@@ADD@@', shadeHex(A, 0.6)],
+        ['rgba(255,244,229,0.9)', '@@AT@@', hexRgba(tintHex(A, 0.9), 0.9)]
+    ];
+    let css = KLONDAIK_STYLES;
+    map.forEach(([from, tok]) => { css = css.split(from).join(tok); });
+    map.forEach(([from, tok, to]) => { css = css.split(tok).join(to); });
+    css = css.replace(/(\.buy-now-button\{[^}]*?)color:#ffffff!important/, '$1color:' + onColor(P) + '!important');
+    css = css.replace('</style>', buildLookCss(S, P, A) + '</style>');
+    const font = (S.font || '').replace(/['"{};<>]/g, '').trim();
+    if (font) css = css.split("'Roboto',Arial,sans-serif").join("'" + font + "',Arial,sans-serif");
+    return css;
+}
+// Додаткові правила залежно від обраного стилю. Іконки — емодзі та символи (працюють у Prom без підключення шрифтів).
+function buildLookCss(S, P, A) {
+    const look = S.look || 'classic';
+    if (look === 'classic') return '';
+    const pt = (k) => tintHex(P, k), pd = darkenForText(P, tintHex(P, 0.88)), ad = shadeHex(A, 0.15);
+    const onP = onColor(P), onA = onColor(ad);
+    const common = `
+.store-perks{display:flex;flex-wrap:wrap;gap:10px;margin:25px 0 10px;}
+.store-perks span{padding:8px 14px;border-radius:20px;background:${pt(0.9)};color:${pd};font-size:14px;font-weight:600;}
+.ck-table tr:nth-child(even) td{background:${pt(0.95)};}
+.ck-table th{background:${P};color:${onP};}
+`;
+    if (look === 'modern') return common + `
+.wrapper{background:#ffffff;border:1px solid ${pt(0.82)};box-shadow:0 12px 32px rgba(0,0,0,0.08);backdrop-filter:none;}
+.section{background:#ffffff;border:1px solid ${pt(0.86)};border-radius:16px;backdrop-filter:none;}
+.section-title{border-left:none;padding-left:0;padding-bottom:10px;border-bottom:3px solid ${P};border-image:linear-gradient(90deg,${P},${A}) 1;}
+.features-grid{gap:16px;}
+.feature-card{background:#ffffff;border:1px solid ${pt(0.8)};border-top:4px solid ${P};border-radius:14px;padding:20px 15px;box-shadow:0 6px 16px rgba(0,0,0,0.06);}
+.feature-card:hover{transform:translateY(-4px);}
+.fc-icon{display:flex;width:54px;height:54px;margin:0 auto 12px;align-items:center;justify-content:center;border-radius:50%;background:${pt(0.88)};font-size:26px;line-height:1;}
+.ck-faq-item{border-left:4px solid ${A};background:#ffffff;}
+.ck-faq-question::before{content:'?';display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:${P};color:${onP};font-size:14px;margin-right:10px;}
+.attention-block{border-radius:14px;}
+.attention-block h2{color:${ad};}
+.buy-now-button{border-radius:30px;padding:14px 34px;font-weight:600;letter-spacing:0.3px;}
+.buy-now-button::before{content:'🛒 ';}
+`;
+    if (look === 'bold') return common + `
+.wrapper{background:#ffffff;backdrop-filter:none;}
+.section{background:${pt(0.96)};border:none;border-radius:14px;backdrop-filter:none;box-shadow:none;}
+.section-title{background:${P};color:${onP};border-left:none;padding:10px 18px;border-radius:10px;}
+.features-grid{gap:16px;}
+.feature-card{background:${pt(0.88)};border:none;border-radius:14px;padding:20px 15px;box-shadow:none;}
+.feature-card strong{color:${pd};}
+.fc-icon{display:flex;width:54px;height:54px;margin:0 auto 12px;align-items:center;justify-content:center;border-radius:14px;background:${P};font-size:26px;line-height:1;}
+.quick-specs-bar{background:${pt(0.9)};border:2px solid ${P};}
+.ck-faq-item{border-left:5px solid ${A};background:#ffffff;}
+.ck-faq-question{color:${pd};}
+.buy-now-button{background:linear-gradient(90deg,${A},${ad});border-radius:10px;color:${onA}!important;padding:15px 38px;font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;}
+.buy-now-button:hover{background:linear-gradient(90deg,${ad},${A});}
+`;
+    // minimal
+    return common + `
+.wrapper{background:#ffffff;box-shadow:none;backdrop-filter:none;border-radius:6px;padding:20px;}
+.section{background:#ffffff;box-shadow:none;backdrop-filter:none;border:1px solid #e5e7eb;border-radius:6px;}
+.section-title{border-left:3px solid ${P};font-weight:600;}
+.feature-card{background:#ffffff;box-shadow:none;border:1px solid #e5e7eb;border-radius:6px;}
+.ck-table{box-shadow:none;border-radius:4px;}
+.ck-table th{background:${pt(0.9)};color:${pd};}
+.ck-faq-item{box-shadow:none;border-radius:4px;}
+.attention-block{box-shadow:none;border-radius:6px;}
+.buy-now-button{background:${P};color:${onP}!important;box-shadow:none;border-radius:4px;}
+.buy-now-button:hover{background:${pd};}
+.brand-logo-floating img:hover{transform:none;}
+`;
+}
+
+// Іконки в HTML: заголовки секцій і картки переваг (однаково для УКР та РУС)
+function decorateStore(html) {
+    const S = getActiveStore();
+    if (!S || !/^(modern|bold)$/.test(S.look || '')) return html;
+    const hasEmoji = (t) => /^\s*[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B50]/u.test(t);
+    const icons = [[/перева|преимущ/i, '⭐'], [/характерист/i, '📋'], [/часті запит|частые вопрос/i, '❓'],
+                   [/застосув|примен|використ|использ/i, '🛠️'], [/опис|описание/i, '📝']];
+    html = html.replace(/(<h2 class="section-title">)([\s\S]*?)(<\/h2>)/g, (m, a, t, c) => {
+        if (hasEmoji(t)) return m;
+        const f = icons.find(([re]) => re.test(t));
+        return f ? a + f[1] + ' ' + t + c : m;
+    });
+    const generic = ['✅', '⚡', '🛡️', '🎯', '👍', '🔧'];
+    let i = 0;
+    html = html.replace(/<div class="feature-card"([^>]*)>(?!\s*<span class="fc-icon")/g, (m, attrs) =>
+        '<div class="feature-card"' + attrs + '><span class="fc-icon">' + generic[i++ % generic.length] + '</span>');
+    return html;
+}
+function getDescStyles() { const S = getActiveStore(); return S ? buildStoreStyles(S) : KLONDAIK_STYLES; }
+
+// ─── Підміна у промптах (єдина точка — callServer) ────────────────────────────
+function storePrompt(p) {
+    const S = getActiveStore(); if (!S) return p;
+    const name = S.name || 'Магазин';
+    let out = p;
+    if (S.logo) {
+        out = out.split(KL_LOGO_URL).join(S.logo);
+    } else {
+        out = out.replace(/5\. Логотип[^\n]*\n\s*<div class="brand-logo-floating">[\s\S]*?<\/div>/, '5. Логотип НЕ додавай.');
+        out = out.replace(/<div class="brand-logo-floating">[\s\S]*?<\/div>/g, '');
+    }
+    const tag = (S.name || 'shop').toLowerCase().replace(/[^a-z0-9а-яіїєґ]+/gi, '') || 'shop';
+    out = out.split('#клондайк').join('#' + tag).split('Клондайк').join(name).split('Порада майстра').join('Порада');
+    if (S.btnUA) out = out.split('Купити зараз').join(S.btnUA);
+    if (S.btnRU) out = out.split('Купить сейчас').join(S.btnRU);
+    const ctx = ['КОНТЕКСТ МАГАЗИНУ (враховуй у тексті, але не вигадуй фактів про товар):',
+        '• Магазин: «' + name + '».',
+        '• Тематика: ' + (S.topic ? S.topic : 'визнач автоматично за товаром зі сторінки і підлаштуй лексику, поради та FAQ під цю сферу.'),
+        S.tone ? '• Тон тексту: ' + S.tone + '.' : '',
+        S.slogan ? '• Слоган магазину (можна один раз органічно згадати): «' + S.slogan + '».' : '',
+        '• Кольори й шрифти вже задані стилями сторінки: НЕ додавай inline-стилі з кольорами (color, background) до елементів, окрім наведених у структурі.',
+        /^(modern|bold)$/.test(S.look || '') ? '• Оформлення з іконками: у кожній картці переваг ПЕРЕД <strong> додай <span class="fc-icon">ЕМОДЗІ</span> — одне емодзі, що відповідає змісту цієї переваги.' : '',
+        S.perks ? '• Безпосередньо ПЕРЕД кнопкою покупки додай блок <div class="store-perks"> з плашками <span>ЕМОДЗІ Текст</span> — по одній на кожен пункт: ' + S.perks + '. Емодзі добери за змістом, текст пунктів не змінюй по суті.' : '',
+        '• Приклади в цьому промпті (труби, діаметри тощо) показують лише ФОРМАТ — не переносити їх у текст.'
+    ].filter(Boolean).join('\n');
+    return ctx + '\n\n' + out;
+}
+
+// ─── Визначення оформлення за сайтом ─────────────────────────────────────────
+async function fetchViaJina(url, asHtml) {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 25000);
+    try {
+        let resp;
+        if (asHtml) {
+            try { resp = await fetch('https://r.jina.ai/' + url, { headers: { 'X-Return-Format': 'html' }, signal: ctrl.signal }); }
+            catch (e) { resp = null; }
+        }
+        if (!resp || !resp.ok) resp = await fetch('https://r.jina.ai/' + url, { signal: ctrl.signal });
+        return resp.ok ? await resp.text() : null;
+    } catch (e) { return null; } finally { clearTimeout(t); }
+}
+
+function analyzeSiteHtml(html, baseUrl) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const res = { name: '', logo: '', primary: '', accent: '', font: '' };
+    const abs = (u) => { try { return new URL(u, baseUrl).href; } catch (e) { return ''; } };
+    const meta = (sel) => { const m = doc.querySelector(sel); return m ? (m.getAttribute('content') || '').trim() : ''; };
+
+    res.name = meta('meta[property="og:site_name"]') || (doc.title || '').split(/[|\-–—]/).pop().trim();
+
+    // логотип
+    const imgs = [...doc.querySelectorAll('img')];
+    const isLogo = (im) => /logo|logotype|лого/i.test((im.getAttribute('src') || '') + ' ' + (im.getAttribute('alt') || '') + ' ' + (im.className || '') + ' ' + (im.id || ''));
+    let cand = imgs.filter(isLogo).filter(im => !/^data:/i.test(im.getAttribute('src') || ''));
+    cand.sort((a, b) => (/\.svg(\?|$)/i.test(a.src) ? 1 : 0) - (/\.svg(\?|$)/i.test(b.src) ? 1 : 0));
+    if (!cand.length) cand = [...doc.querySelectorAll('header img, .header img, #header img')].filter(im => !/^data:/i.test(im.getAttribute('src') || ''));
+    const src = cand.length ? (cand[0].getAttribute('src') || cand[0].getAttribute('data-src') || '') : '';
+    res.logo = src ? abs(src) : abs(meta('meta[property="og:image"]') || (doc.querySelector('link[rel~="apple-touch-icon"]') || {}).href || '');
+
+    // шрифт
+    const gf = [...doc.querySelectorAll('link[href*="fonts.googleapis.com"]')].map(l => l.getAttribute('href')).join(' ');
+    const fm = gf.match(/family=([^&:|"]+)/);
+    if (fm) res.font = decodeURIComponent(fm[1]).replace(/\+/g, ' ');
+
+    // кольори та шрифти зі стилів
+    const cssText = [...doc.querySelectorAll('style')].map(s => s.textContent).join('\n') +
+                    '\n' + [...doc.querySelectorAll('[style]')].map(e => e.getAttribute('style')).join('\n');
+    return { res, cssText, doc, abs, meta };
+}
+
+const hueDist = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 360 - d); };
+
+// Кольори «за площею» з картинки (скріншот сайту, логотип): ігноруємо білий, чорний і сірий,
+// групуємо за відтінком — найбільша група = основний колір, наступна з іншим відтінком = акцент.
+function paletteFromPixels(data) {
+    const bins = {};
+    for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 200) continue;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const { h, s, l } = rgbToHsl(r, g, b);
+        if (s < 0.3 || l < 0.1 || l > 0.88) continue;
+        const key = Math.floor(((h + 12) % 360) / 24) + '_' + (l < 0.32 ? 0 : l < 0.6 ? 1 : 2);
+        const w = l > 0.7 ? 0.35 : 1;                            // блідо-пастельні — мало важать
+        const o = bins[key] || (bins[key] = { n: 0, r: 0, g: 0, b: 0 });
+        o.n += w; o.r += r * w; o.g += g * w; o.b += b * w;
+    }
+    const list = Object.values(bins).filter(o => o.n > 0).map(o => {
+        const hex = rgbToHex(o.r / o.n, o.g / o.n, o.b / o.n);
+        return { n: o.n, hex, h: rgbToHsl(...hexToRgb(hex)).h };
+    }).sort((x, y) => y.n - x.n);
+    if (!list.length) return { primary: '', accent: '', others: [] };
+    const primary = list[0];
+    const accent = list.find(x => hueDist(x.h, primary.h) >= 40 && x.n >= primary.n * 0.06);
+    const others = list.filter(x => x !== primary && x !== accent && x.n >= primary.n * 0.06).slice(0, 2).map(x => x.hex);
+    return { primary: primary.hex, accent: accent ? accent.hex : '', others };
+}
+async function paletteFromBlob(blob) {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 220 / bmp.width);
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return paletteFromPixels(ctx.getImageData(0, 0, w, h).data);
+}
+async function fetchSiteScreenshot(url) {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 40000);
+    try {
+        const resp = await fetch('https://r.jina.ai/' + url, { headers: { 'X-Return-Format': 'screenshot' }, signal: ctrl.signal });
+        if (!resp.ok) return null;
+        if ((resp.headers.get('content-type') || '').startsWith('image/')) return await resp.blob();
+        const m = (await resp.text()).match(/https?:\/\/[^\s)"']+\.(?:png|jpe?g|webp)[^\s)"']*/i);
+        if (!m) return null;
+        const r2 = await fetch(m[0], { signal: ctrl.signal });
+        return r2.ok ? await r2.blob() : null;
+    } catch (e) { return null; } finally { clearTimeout(t); }
+}
+
+// Запасний варіант — кольори зі стилів. Рахуємо не всі підряд, а «змістовні»: фон/рамки/кнопки/меню/шапка,
+// відкидаємо бібліотечні віджети (слайдери, календарі тощо) і блідо-пастельні відтінки.
+function pickBrandColors(cssText, themeColor) {
+    const counts = {};
+    const add = (hex, w) => { hex = hex.toLowerCase(); counts[hex] = (counts[hex] || 0) + w; };
+    const toHex = (tok) => {
+        let m = tok.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/);
+        if (m) { const c = hexToRgb(m[0]); return c ? rgbToHex(...c) : ''; }
+        m = tok.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+        return m ? rgbToHex(+m[1], +m[2], +m[3]) : '';
+    };
+    const skipSel = /datepicker|slick|owl|swiper|fancybox|mfp|ui-|tooltip|select2|flatpickr|tippy|jquery|toast|scrollbar|calendar|rating|star/i;
+    const goodSel = /header|nav|menu|btn|button|cart|search|primary|main|accent|brand|logo|footer|active|submit|buy|order|price|badge|link|^a\b|\ba[:\s{.]/i;
+    const rules = cssText.match(/[^{}]+\{[^{}]*\}/g) || [];
+    for (const rule of rules) {
+        const i = rule.indexOf('{'); const sel = rule.slice(0, i).trim(); const body = rule.slice(i + 1, -1);
+        if (skipSel.test(sel)) continue;
+        const selW = goodSel.test(sel) ? 3 : 1;
+        body.split(';').forEach(decl => {
+            const k = decl.indexOf(':'); if (k < 0) return;
+            const prop = decl.slice(0, k).trim().toLowerCase(), val = decl.slice(k + 1);
+            const pw = /^background(-color|-image)?$/.test(prop) ? 3 : /^(border|outline)(-[a-z]+)*-color$|^border(-[a-z]+)?$/.test(prop) ? 1.5
+                     : prop === 'color' ? 1 : prop.startsWith('--') ? 2 : 0;
+            if (!pw) return;
+            (val.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+/g) || []).forEach(t => { const h = toHex(t); if (h) add(h, selW * pw); });
+        });
+    }
+    const usable = Object.entries(counts).map(([hex, n]) => ({ hex, n, hsl: rgbToHsl(...hexToRgb(hex)) }))
+        .filter(x => x.hsl.s >= 0.35 && x.hsl.l >= 0.15 && x.hsl.l <= 0.65).sort((a, b) => b.n - a.n);
+    let primary = '', accent = '';
+    const tc = hexToRgb(themeColor);
+    if (tc && rgbToHsl(...tc).s >= 0.2) primary = rgbToHex(...tc);
+    if (!primary && usable.length) primary = usable[0].hex;
+    if (primary) {
+        const ph = rgbToHsl(...hexToRgb(primary)).h;
+        const other = usable.find(x => hueDist(x.hsl.h, ph) >= 40);
+        if (other) accent = other.hex;
+    }
+    return { primary, accent };
+}
+
+async function storeDetectFromSite() {
+    const p = storeCurrent(); if (!p) return;
+    let url = (p.site || '').trim();
+    const note = document.getElementById('storeDetectNote');
+    if (!url) { note.textContent = '⚠️ Вкажіть посилання на сайт магазину.'; return; }
+    if (!/^https?:\/\//i.test(url)) { url = 'https://' + url; }
+    const btn = document.getElementById('storeDetectBtn'); btn.disabled = true;
+    note.textContent = '⏳ Читаю сайт...';
+    try {
+        const html = await fetchViaJina(url, true);
+        if (!html) { note.textContent = '❌ Не вдалося прочитати сайт. Впишіть кольори та логотип вручну.'; return; }
+        const { res, cssText, doc, abs, meta } = analyzeSiteHtml(html, url);
+        let css = cssText;
+        // зовнішні файли стилів (до 3 шт.) — найкраще, що можна зробити з браузера
+        const sheets = [...doc.querySelectorAll('link[rel~="stylesheet"]')].map(l => abs(l.getAttribute('href') || '')).filter(Boolean).slice(0, 3);
+        for (const href of sheets) {
+            note.textContent = '⏳ Читаю стилі сайту...';
+            const t = await fetchViaJina(href, false);
+            if (t) css += '\n' + t.slice(0, 400000);
+        }
+        let colors = { primary: '', accent: '' }, colorSrc = '';
+        const themeC = meta('meta[name="theme-color"]');
+        note.textContent = '⏳ Аналізую вигляд сайту...';
+        try {
+            const shot = await fetchSiteScreenshot(url);
+            if (shot) { const pal = await paletteFromBlob(shot); if (pal.primary) { colors = pal; colorSrc = ' (за виглядом сайту)'; } }
+        } catch (e) { console.warn('screenshot palette:', e); }
+        if (!colors.primary) { colors = pickBrandColors(css, themeC); colorSrc = ' (зі стилів сайту)'; }
+        if (!res.font) {
+            const generic = /^(inherit|initial|sans-serif|serif|monospace|arial|helvetica|tahoma|verdana|times|georgia|system-ui|-apple-system|segoe ui|cursive|fantasy)$/i;
+            const cnt = {};
+            (css.match(/font-family\s*:\s*([^;}]+)/gi) || []).forEach(m => {
+                m.replace(/font-family\s*:\s*/i, '').split(',').forEach(f => {
+                    f = f.trim().replace(/['"]/g, '');
+                    if (f && !generic.test(f) && !/icon|awesome|glyph|symbol/i.test(f)) cnt[f] = (cnt[f] || 0) + 1;
+                });
+            });
+            const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+            if (top) res.font = top[0];
+        }
+        const found = [];
+        const setF = (id, key, val, label) => { if (val) { document.getElementById(id).value = val; p[key] = val; found.push(label + ': ' + val); } };
+        if (!p.name || p.name === 'Новий магазин' || p.name === 'Мій магазин') setF('stName', 'name', res.name, 'назва');
+        setF('stLogo', 'logo', res.logo, 'логотип');
+        setF('stPrimary', 'primary', colors.primary, 'основний' + colorSrc);
+        setF('stAccent', 'accent', colors.accent, 'акцент');
+        setF('stFont', 'font', res.font, 'шрифт');
+        if (/^#[0-9a-f]{6}$/i.test(p.primary)) document.getElementById('stPrimaryPick').value = p.primary;
+        if (/^#[0-9a-f]{6}$/i.test(p.accent))  document.getElementById('stAccentPick').value  = p.accent;
+        storeSave(); storeRenderSelect(); storeFillForm(); syncInstaLogo();
+        note.textContent = found.length
+            ? '✅ Знайдено — ' + found.join(' · ') + '. Перевірте й за потреби виправте вручну.'
+            : '⚠️ З сайту нічого не вдалося визначити (стилі можуть підвантажуватись скриптами). Впишіть вручну.';
+    } catch (err) {
+        note.textContent = '❌ Помилка: ' + err.message;
+    } finally { btn.disabled = false; }
+}
+
+async function storeDetectFromImage(evt) {
+    const f = evt.target.files[0]; evt.target.value = '';
+    const p = storeCurrent(); if (!f || !p) return;
+    const note = document.getElementById('storeDetectNote');
+    try {
+        const pal = await paletteFromBlob(f);
+        if (!pal.primary) { note.textContent = '⚠️ На картинці не знайшлося виразних кольорів (лише білий/сірий/чорний).'; return; }
+        p.primary = pal.primary; if (pal.accent) p.accent = pal.accent;
+        storeSave(); storeFillForm();
+        note.textContent = '✅ За картинкою: основний ' + pal.primary + (pal.accent ? ', акцент ' + pal.accent : '') +
+            (pal.others && pal.others.length ? ' (інші кольори: ' + pal.others.join(', ') + ')' : '') + '. Виправте вручну, якщо потрібно.';
+    } catch (err) { note.textContent = '❌ Не вдалося прочитати картинку: ' + err.message; }
+}
+
+// ─── Перемикання режимів (з урахуванням вкладки «Універсальний») ─────────────
+function uniSubSwitch(sub) { uniSub = sub; switchMode('universal'); }
+function syncInstaLogo() {
+    const el = document.getElementById('instaLogoUrl'); if (!el) return;
+    if (currentMode === 'universal') {
+        if (el.dataset.kl === undefined) el.dataset.kl = el.value;
+        const p = storeCurrent(); el.value = (p && p.logo) || '';
+    } else if (el.dataset.kl !== undefined) { el.value = el.dataset.kl; delete el.dataset.kl; }
+}
+function switchMode(mode) {
+    const wasUni = currentMode === 'universal';
+    if (appBusy && wasUni !== (mode === 'universal')) {
+        alert('Зачекайте завершення поточної обробки — оформлення магазину не можна міняти посеред роботи.');
+        return;
+    }
+    currentMode = mode;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    ['single','group','batch','promo','manual','insta','universal'].forEach(m => {
+        document.getElementById('tab' + cap(m)).classList.toggle('active', m === mode);
+        document.getElementById('panel' + cap(m)).classList.toggle('active', m === mode || (mode === 'universal' && m === uniSub));
+    });
+    if (mode === 'universal') {
+        document.querySelectorAll('.uni-pill').forEach(b => b.classList.toggle('active', b.dataset.sub === uniSub));
+    }
+    syncInstaLogo();
+}
+
+document.addEventListener('DOMContentLoaded', storeInitUI);
 
 // ─── ПРОМО-ЕКСПОРТ (виправлення колонок прямо у файлі Prom) ───────────────────
 // Файл Prom не перезбирається: у ZIP змінюється лише XML листа товарів, і в ньому —
@@ -2315,6 +2847,10 @@ function promoValidate(res) {
     if (missing.length) return 'Не отримано: ' + missing.join(', ');
     const tooLong = fields.filter(([k]) => String(res[k]).length > PROMO_CELL_LIMIT).map(([k, t]) => t + ' (' + String(res[k]).length + ' симв.)');
     if (tooLong.length) return 'Перевищено ліміт Excel 32767 символів: ' + tooLong.join(', ');
+    for (const [k, t] of [['descUA', 'Опис УКР'], ['descRU', 'Опис РУС']]) {
+        const iss = descReadabilityIssue(res[k]);
+        if (iss) return t + ': ' + iss;
+    }
     return '';
 }
 
@@ -2664,8 +3200,15 @@ function instaLetterboxBlock(f) {
 '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!';
 }
 
+// Назва магазину для Instagram: у вкладці «Універсальний» — з вибраного профілю, інакше «Клондайк»
+function instaShopName() { const S = getActiveStore(); return S ? (S.name || 'Магазин') : 'Клондайк'; }
+function storeSlug() { const S = getActiveStore(); return S ? ((S.name || 'shop').toLowerCase().replace(/[^a-z0-9а-яіїєґ]+/gi, '') || 'shop') : 'klondajk'; }
+
 function instaBrandBlock(shopName, productName) {
     const lines = [];
+    const S = getActiveStore();
+    if (S && (S.primary || S.accent)) lines.push('BRAND COLORS of "' + (S.name || 'the shop') + '": primary ' + (S.primary || '—') + (S.accent ? ', accent ' + S.accent : '') +
+        '. Use them as the dominant colour scheme of the design (backgrounds, CTA button, highlights).');
     if (shopName)   lines.push('BRAND NAME PROTECTION: "' + shopName + '" is a PROPER NOUN. NEVER translate, transliterate, or alter spelling. Copy character by character.');
     if (productName) lines.push('PRODUCT NAME PROTECTION: "' + productName + '" is a PROPER NOUN / PRODUCT NAME. NEVER translate, transliterate, or alter its spelling in any language. Use this exact name character by character wherever it appears.');
     if (!lines.length) return '';
@@ -2913,7 +3456,7 @@ async function instaDownloadRef(kind) {
         const ext = /png/.test(mime) ? 'png' : /webp/.test(mime) ? 'webp' : 'jpg';
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        a.download = 'klondajk_' + (kind === 'product' ? 'tovar' : 'logo') + '.' + ext;
+        a.download = storeSlug() + '_' + (kind === 'product' ? 'tovar' : 'logo') + '.' + ext;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         setInstaFlowStatus('✅ ' + (kind === 'product' ? 'Фото товару' : 'Логотип') + ' завантажено — перетягніть файл у Flow.', true);
@@ -3069,7 +3612,7 @@ function downloadInstaImage(original) {
     const ext = /^data:image\/jpe?g/i.test(src) ? 'jpg' : /^data:image\/webp/i.test(src) ? 'webp' : 'png';
     const a = document.createElement('a');
     a.href = src;
-    a.download = `klondajk_${instaImgResult.fmtKey || 'image'}${original ? '_original' : ''}_${stamp}.${ext}`;
+    a.download = `${storeSlug()}_${instaImgResult.fmtKey || 'image'}${original ? '_original' : ''}_${stamp}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove();
 }
 
@@ -3107,7 +3650,7 @@ async function generateInstaAll() {
 
     const manualScene = document.getElementById('instaScene').value;
     const sceneKey = manualScene || (INSTA_SCENES[brief.scene] ? brief.scene : '');
-    const techPrompt = buildInstaTechPrompt(brief, instaCt, fmtKey, 'Клондайк', sceneKey);
+    const techPrompt = buildInstaTechPrompt(brief, instaCt, fmtKey, instaShopName(), sceneKey);
     const sceneNote = sceneKey ? ('Сцена: ' + INSTA_SCENES[sceneKey].label + (manualScene ? ' (вручну)' : ' (авто)') + '. ') : 'Сцену не визначено — використано запасний фон. ';
     document.getElementById('instaTechPrompt').value = techPrompt;
     document.getElementById('instaPromptHeader').classList.add('visible');
@@ -3168,12 +3711,12 @@ async function generate(noBrand) {
 
     const ua = await callServerT('desc', buildPrompt(pageText, managerNotes, noBrand, false));
     if (ua.ok) {
-        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
+        document.getElementById('resUA').value = getDescStyles() + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
         const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
-            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
+            document.getElementById('resRU').value = getDescStyles() + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
             document.getElementById('seoBtn').disabled = false;
             setStatus(`✅ Описи готові${modeLabel}! Артикул: ${currentArticle}. Наступний крок — SEO-ключі.`, 'ok');
@@ -3340,13 +3883,13 @@ async function runGroup(noBrand) {
     const ua = await callServerT('desc', buildGroupDescPrompt(combinedText, namesList, managerNotes, noBrand));
     if (!ua.ok) { setGroupStatus('❌ Помилка при генерації опису групи.', 'err'); lockGroup(false); return; }
 
-    document.getElementById('groupDescUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text);
+    document.getElementById('groupDescUA').value = getDescStyles() + fixBuyButton(ua.text);
     showBlock('blockGroupUA');
 
     setGroupStatus(`⏳ Перекладаю опис групи на РУС${modeLabel}...`, '');
     const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand, true));
     if (ru.ok) {
-        document.getElementById('groupDescRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text);
+        document.getElementById('groupDescRU').value = getDescStyles() + fixBuyButton(ru.text);
         showBlock('blockGroupRU');
         setGroupStatus(`✅ Готово! Сторінок оброблено: ${contextParts.length}/${urls.length}. Товарів у групі: ${dedupedNames.length}.${failNote}`, 'ok');
     } else {
@@ -3451,7 +3994,9 @@ async function runManualAuto() {
 
     showLastResultInMainFields(res);
     apSetMsg('✅ Все готово! Для запису в таблицю натисніть «📊 В таблицю».');
-    setStatus(`✅ Авто-режим завершено! Артикул: ${res.article}`, 'ok');
+    { const _iss = descReadabilityIssue(res.descUA) || descReadabilityIssue(res.descRU);
+      if (_iss) setStatus('⚠️ Готово, але ' + _iss + '. Змініть кольори магазину або перегенеруйте опис.', 'err');
+      else setStatus(`✅ Авто-режим завершено! Артикул: ${res.article}`, 'ok'); }
     lockAll(false);
     document.getElementById('seoBtn').disabled  = false;
     document.getElementById('nameBtn').disabled = false;
@@ -3475,12 +4020,12 @@ async function generateManual(noBrand) {
     const sourceText = buildManualSourceText(inp);
     const ua = await callServerT('desc', buildPrompt(sourceText, managerNotes, noBrand, true, inp.image));
     if (ua.ok) {
-        document.getElementById('resUA').value = KLONDAIK_STYLES + fixBuyButton(ua.text, 'ua');
+        document.getElementById('resUA').value = getDescStyles() + fixBuyButton(ua.text, 'ua');
         showBlock('blockUA');
         setStatus(`⏳ Перекладаю опис на РУС${modeLabel}...`, '');
         const ru = await callServerT('translate', buildTranslateDescPrompt(ua.text, noBrand));
         if (ru.ok) {
-            document.getElementById('resRU').value = KLONDAIK_STYLES + fixBuyButton(ru.text, 'ru');
+            document.getElementById('resRU').value = getDescStyles() + fixBuyButton(ru.text, 'ru');
             showBlock('blockRU');
             setStatus(`✅ Описи готові${modeLabel}! Артикул: ${currentArticle}. Наступний крок — SEO-ключі.`, 'ok');
         } else {
@@ -3606,110 +4151,6 @@ function clearNotes() { document.getElementById('managerNotes').value = ''; onNo
 
     window.addEventListener('scroll', () => { if (currentTarget) positionGuide(currentTarget); }, true);
     window.addEventListener('resize', () => { if (currentTarget) positionGuide(currentTarget); });
-})();
-</script>
-<style>
-#uniSwitch{display:flex;gap:8px;margin-bottom:12px}#uniSwitch button,#uniBox button{cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text)}
-#uniSwitch button.on{border-color:var(--green);color:var(--green)}
-#uniBox{margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}#uniBox[hidden]{display:none}
-#uniBox label{font-size:12px;color:var(--text-muted)}#uniBox input,#uniBox select{width:100%;box-sizing:border-box;padding:8px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px}
-#uniBox .row{display:flex;gap:4px}#uniBox input[type=color]{width:44px;padding:0;height:36px}#uniBox .wide{grid-column:1/-1}
-</style>
-<script>
-(() => {
-const KEY='uni_profiles_v1', KLOGO='https://images.prom.ua/4287919640_w250_h100_klondajk.jpg';
-const BASE=KLONDAIK_STYLES, orig={call:callServer,fix:fixBuyButton,banner:onBannerChange,tech:buildInstaTechPrompt};
-const FIELDS=[['name','Назва магазину'],['site','Сайт'],['logo','Посилання на логотип'],['main','Основний колір'],['accent','Колір кнопки'],['bg','Фон блоків'],['font','Шрифт'],['tone','Тон тексту'],['theme','Тематика (необов’язково)'],['slogan','Слоган (необов’язково)'],['btnUA','Кнопка УКР'],['btnRU','Кнопка РУС']];
-const blank=()=>({name:'Мій магазин',site:'',logo:'',main:'#2b6cb0',accent:'#3182ce',bg:'#ffffff',font:'Roboto',tone:'дружній, експертний',theme:'',slogan:'',btnUA:'Купити зараз',btnRU:'Купить сейчас',bannerUA:'',bannerRU:''});
-let db={list:[],cur:0,on:false};
-try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
-if(!db.list.length)db.list=[Object.assign(blank(),{name:'Клондайк',logo:KLOGO,builtin:true})];
-const P=()=>db.list[db.cur]||db.list[0];
-const active=()=>db.on&&!P().builtin;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d;
-const logo=p=>/^https?:\/\//i.test(p.logo)?p.logo.replace(/"/g,'%22'):'';
-function styles(){
-  const p=P(),m=hex(p.main,'#2b6cb0'),a=hex(p.accent,m),b=hex(p.bg,'#ffffff'),f=(p.font||'Roboto').replace(/[^\p{L}\p{N} -]/gu,'');
-  const imp=`@import url('https://fonts.googleapis.com/css2?family=${f.replace(/ /g,'+')}&display=swap');\n`;
-  return BASE.replace('<style type="text/css">\n','<style type="text/css">\n'+imp)
-    .replace("'Roboto'",`'${f}'`).replace(/#2b6cb0,#3182ce/g,`${a},${a}`).replace(/#2c5282,#2b6cb0/g,`${a},${a}`)
-    .replace(/#2b6cb0/g,m).replace(/rgba\(255,255,255,0\.[456]\)/g,b+'b3').replace(/#e6fffa|rgba\(235,248,255,0\.6\)/g,m+'14').replace(/#b2f5ea/g,m+'40');
-}
-function apply(){
-  KLONDAIK_STYLES=active()?styles():BASE;
-  const p=P(),il=document.getElementById('instaLogoUrl'); il.value=active()?logo(p):KLOGO;
-  for(const L of ['UA','RU']){let v='';try{v=localStorage.getItem('klondaik_banner'+L)||''}catch(e){} document.getElementById('banner'+L).value=active()?p['banner'+L]||'':v;}
-}
-callServer=function(prompt,attempt=0,task=''){
-  if(active()&&!prompt.startsWith('[UNI]')){
-    const p=P();
-    prompt='[UNI] Магазин: '+p.name+'. Тон тексту: '+p.tone+'. Тематика: '+(p.theme||'визнач сам за даними товару')+'. Ці вимоги мають пріоритет над згадками про інший тон чи тематику нижче.\n\n'
-      +prompt.split(KLOGO).join(logo(p)).replace(/Клондайк(у|а|ом)?/g,()=>p.name);
-  }
-  return orig.call(prompt,attempt,task);
-};
-fixBuyButton=function(html,lang){
-  let h=orig.fix(html,lang); if(!active())return h;
-  const p=P(),ru=lang==='ru'||(!lang&&/Купить/.test(h));
-  h=h.replace(/(<a\s+class="buy-now-button"[^>]*>)[\s\S]*?<\/a>/g,(x,o)=>o+esc(ru?p.btnRU:p.btnUA)+'</a>');
-  h=h.replace(/<div class="brand-logo-floating">[\s\S]*?<\/div>/g,'');
-  const tail=(p.slogan?`<p style="text-align:center">${esc(p.slogan)}</p>`:'')+(logo(p)?`<div class="brand-logo-floating"><img src="${logo(p)}" alt="${esc(p.name)}"></div>`:'');
-  const end=h.lastIndexOf('</div>'); return end<0?h+tail:h.slice(0,end)+tail+h.slice(end);
-};
-onBannerChange=function(){
-  if(!active())return orig.banner();
-  P().bannerUA=document.getElementById('bannerUA').value;P().bannerRU=document.getElementById('bannerRU').value;save();
-};
-buildInstaTechPrompt=function(brief,ct,fmt,shop,scene){
-  if(!active())return orig.tech(brief,ct,fmt,shop,scene);
-  const p=P();
-  return orig.tech(Object.assign({},brief,{colors:p.main+', '+p.accent+', '+p.bg}),ct,fmt,p.name,scene).replace(/Купити зараз/g,()=>p.btnUA);
-};
-async function detect(){
-  const p=P(),st=document.getElementById('uniStatus'); let url=p.site.trim(); if(!url)return st.textContent='Вкажіть адресу сайту.';
-  if(!/^https?:/i.test(url))url='https://'+url;
-  st.textContent='⏳ Читаю сайт...';
-  try{
-    const r=await fetch('https://r.jina.ai/'+url,{headers:{'X-Return-Format':'html'}}); if(!r.ok)throw 0;
-    const d=new DOMParser().parseFromString(await r.text(),'text/html'),found=[];
-    const abs=u=>{try{return new URL(u,url).href}catch(e){return''}};
-    const count={};
-    const css=[...d.querySelectorAll('style')].map(e=>e.textContent).concat([...d.querySelectorAll('[style]')].map(e=>e.getAttribute('style'))).join(' ');
-    (css.match(/#[0-9a-f]{6}\b/gi)||[]).forEach(c=>{const n=[1,3,5].map(i=>parseInt(c.substr(i,2),16));if(Math.max(...n)-Math.min(...n)>60){c=c.toLowerCase();count[c]=(count[c]||0)+1}});
-    const top=Object.keys(count).sort((a,b)=>count[b]-count[a]);
-    const theme=d.querySelector('meta[name=theme-color]')?.content;
-    if(/^#[0-9a-f]{6}$/i.test(theme))top.unshift(theme.toLowerCase());
-    if(top.length){p.main=top[0];p.accent=top.find(c=>c!==top[0])||top[0];found.push('кольори')}
-    const fam=d.querySelector('link[href*="fonts.googleapis.com/css"]')?.getAttribute('href').match(/family=([^:&|]+)/);
-    if(fam){p.font=decodeURIComponent(fam[1].replace(/\+/g,' '));found.push('шрифт')}
-    const img=[...d.querySelectorAll('img')].find(i=>/logo|лого/i.test(i.outerHTML));
-    const src=img?.getAttribute('data-src')||img?.getAttribute('src')||d.querySelector('meta[property="og:image"]')?.content||d.querySelector('link[rel*="icon"]')?.getAttribute('href');
-    if(src){p.logo=abs(src);found.push('логотип')}
-    save();render();apply();
-    document.getElementById('uniStatus').textContent=found.length?'Визначено: '+found.join(', ')+'. Перевірте й за потреби виправте.':'Нічого не визначено, заповніть поля вручну.';
-  }catch(e){st.textContent='Не вдалося прочитати сайт. Заповніть поля вручну.'}
-}
-const sw=document.createElement('div');sw.id='uniSwitch';
-sw.innerHTML='<button>Клондайк</button><button>🏪 Універсальний</button>';
-const box=document.createElement('div');box.id='uniBox';
-document.querySelector('.mode-tabs').before(sw,box);
-function render(){
-  const p=P();[...sw.children].forEach((b,i)=>b.classList.toggle('on',!!i===db.on));box.hidden=!db.on;
-  box.innerHTML=`<div class="wide row"><select id="uniSel">${db.list.map((x,i)=>`<option value="${i}" ${i===db.cur?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button id="uniAdd">+ Новий</button>${p.builtin?'':'<button id="uniDel">Видалити</button>'}</div>`
-   +(p.builtin?'<div class="wide">Стандартне оформлення «Клондайк». Для іншого магазину натисніть «+ Новий».</div>':
-   FIELDS.map(([k,t])=>`<label>${t}<div class="row"><input data-k="${k}" value="${esc(p[k])}">${['main','accent','bg'].includes(k)?`<input type="color" data-k="${k}" value="${hex(p[k],'#ffffff')}">`:''}</div></label>`).join('')
-   +'<div class="wide"><button id="uniDet">🔍 Визначити з сайту</button> <span id="uniStatus">Спрацьовує не на всіх сайтах. Не перемикайте профіль під час генерації.</span></div>');
-  const q=id=>box.querySelector('#'+id);
-  q('uniSel').onchange=e=>{db.cur=+e.target.value;save();render();apply()};
-  q('uniAdd').onclick=()=>{db.list.push(blank());db.cur=db.list.length-1;save();render();apply()};
-  if(q('uniDel'))q('uniDel').onclick=()=>{if(!q('uniDel').dataset.sure){q('uniDel').dataset.sure=1;q('uniDel').textContent='Точно видалити?';return}db.list.splice(db.cur,1);db.cur=0;save();render();apply()};
-  if(q('uniDet'))q('uniDet').onclick=detect;
-  box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{p[el.dataset.k]=el.value.trim();save();apply();box.querySelectorAll(`[data-k="${el.dataset.k}"]`).forEach(o=>o.value=el.value);if(el.dataset.k==='name')q('uniSel').selectedOptions[0].textContent=el.value});
-}
-[...sw.children].forEach((b,i)=>b.onclick=()=>{db.on=!!i;save();render();apply()});
-render(); document.addEventListener('DOMContentLoaded',()=>setTimeout(apply,0));
 })();
 </script>
 </body>
