@@ -2719,6 +2719,7 @@ function promoColLetter(i) { let s = '', n = i + 1; while (n > 0) { const m = (n
 function promoColIndex(letters) { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
 function promoXmlEsc(s) {
     return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+        .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')   // «осиротілі» половинки емодзі
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
@@ -2940,7 +2941,14 @@ async function downloadPromoFile() {
     const btn = document.getElementById('promoDlBtn');
     const label = btn.textContent; btn.textContent = '⏳ Формую файл...'; btn.disabled = true;
     try {
-        promo.zip.file(promo.sheetPath, promo.sheetXml);
+        // Кодуємо в UTF-8 самі: власний кодувальник JSZip ріже рядок на шматки й може розірвати емодзі навпіл
+        // (тоді Excel не відкриває файл — «недопустимий знак xml»).
+        const bytes = new TextEncoder().encode(promo.sheetXml);
+        try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+        catch (e) { throw new Error('у даних є некоректні символи UTF-8'); }
+        const chk = new DOMParser().parseFromString(promo.sheetXml, 'application/xml');
+        if (chk.getElementsByTagName('parsererror').length) throw new Error('XML листа пошкоджено — файл не збережено');
+        promo.zip.file(promo.sheetPath, bytes);
         const blob = await promo.zip.generateAsync({
             type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 },
             mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
