@@ -668,7 +668,8 @@
                     <button class="btn btn-sheets"  id="saveBtn"    onclick="saveToSheets()"  disabled
                         data-guide-title="Збережіть в таблицю"
                         data-guide-text="Кнопка «📊 В таблицю» запише всі дані разом з артикулом.">📊 В таблицю</button>
-                    <button class="btn btn-ghost" id="excelAddBtn" onclick="excelAddCurrent()"
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px" title="Вимикає перевірку контрасту в усіх режимах до перезавантаження сторінки"><input type="checkbox" autocomplete="off" onchange="window.ignoreReadability=this.checked"> Погоджено: ігнорувати читабельність</label>
+<button class="btn btn-ghost" id="excelAddBtn" onclick="excelAddCurrent()"
                         data-guide-title="➕ Додати в Excel"
                         data-guide-text="Додає поточний товар рядком у таблицю: Код_товару, Назва_позиції(_укр), Пошукові_запити(_укр), Опис(_укр). Додавайте товар за товаром, а потім скачайте один файл.">➕ В Excel</button>
                     <button class="btn btn-ghost" id="excelDlBtn" onclick="excelDownload()" disabled>⬇️ Скачати Excel (0)</button>
@@ -2259,6 +2260,7 @@ function storeDelete() {
 // Опис відмальовується у прихованому блоці; для кожного видимого тексту рахується контраст
 // «колір тексту / ефективний фон» (WCAG). Контраст нижче 3:1 вважається помилкою.
 function descReadabilityIssue(html) {
+    if (window.ignoreReadability) return '';   // тумблер «Погоджено»
     const host = document.createElement('div');
     try {
         host.style.cssText = 'position:fixed;left:-99999px;top:0;width:900px;pointer-events:none;';
