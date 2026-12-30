@@ -668,6 +668,11 @@
                     <button class="btn btn-sheets"  id="saveBtn"    onclick="saveToSheets()"  disabled
                         data-guide-title="Збережіть в таблицю"
                         data-guide-text="Кнопка «📊 В таблицю» запише всі дані разом з артикулом.">📊 В таблицю</button>
+                    <button class="btn btn-ghost" id="excelAddBtn" onclick="excelAddCurrent()"
+                        data-guide-title="➕ Додати в Excel"
+                        data-guide-text="Додає поточний товар рядком у таблицю: Код_товару, Назва_позиції(_укр), Пошукові_запити(_укр), Опис(_укр). Додавайте товар за товаром, а потім скачайте один файл.">➕ В Excel</button>
+                    <button class="btn btn-ghost" id="excelDlBtn" onclick="excelDownload()" disabled>⬇️ Скачати Excel (0)</button>
+                    <button class="btn btn-ghost" id="excelClrBtn" onclick="excelClear()" title="Очистити таблицю Excel" disabled>🗑</button>
                     <a href="https://docs.google.com/spreadsheets/d/1SFM1bSNCnKe4rU_J9xfQ2f7mfjx-5ku3ExkDuP13Obw/edit"
                        target="_blank" class="btn btn-ghost"
                        data-guide-title="📋 Відкрити таблицю"
@@ -3790,6 +3795,49 @@ async function generateName() {
     } else { setStatus('❌ Помилка при генерації назви.', 'err'); }
     btn.disabled = false;
 }
+
+// ─── EXCEL З ОДНОГО ТОВАРУ: накопичувальна таблиця для імпорту в Prom ─────────
+const EXCEL_HEADERS = ['Код_товару', 'Назва_позиції', 'Назва_позиції_укр', 'Пошукові_запити', 'Пошукові_запити_укр', 'Опис', 'Опис_укр'];
+const EXCEL_LS_KEY = 'klondaik_excel_rows_v1';
+let excelRows = [];
+
+function excelLoad() { try { excelRows = JSON.parse(localStorage.getItem(EXCEL_LS_KEY) || '[]') || []; } catch (e) { excelRows = []; } excelRefresh(); }
+function excelPersist() { try { localStorage.setItem(EXCEL_LS_KEY, JSON.stringify(excelRows)); } catch (e) { /* ліміт браузера — працюємо з пам'яті */ } }
+function excelRefresh() {
+    const n = excelRows.length;
+    document.getElementById('excelDlBtn').textContent = '⬇️ Скачати Excel (' + n + ')';
+    document.getElementById('excelDlBtn').disabled = n === 0;
+    document.getElementById('excelClrBtn').disabled = n === 0;
+}
+function excelAddCurrent() {
+    const v = id => (document.getElementById(id).value || '').trim();
+    const row = [String(currentArticle || '').trim(), v('nameRU'), v('nameUA'), v('seoRU'), v('seoUA'), v('resRU'), v('resUA')];
+    if (!row[5] && !row[6]) { setStatus('⚠️ Спочатку згенеруйте опис товару.', 'err'); return; }
+    const long = [[1, 'Назва РУС'], [2, 'Назва УКР'], [3, 'SEO РУС'], [4, 'SEO УКР'], [5, 'Опис РУС'], [6, 'Опис УКР']].filter(([i]) => row[i].length > 32767).map(([i, t]) => t + ' (' + row[i].length + ' симв.)');
+    if (long.length) { setStatus('❌ Не додано: перевищено ліміт Excel 32767 символів — ' + long.join(', '), 'err'); return; }
+    const iss = descReadabilityIssue(row[6]) || descReadabilityIssue(row[5]);
+    if (iss) { setStatus('❌ Не додано: ' + iss, 'err'); return; }
+    const at = row[0] ? excelRows.findIndex(r => r[0] === row[0]) : -1;
+    if (at >= 0) excelRows[at] = row; else excelRows.push(row);
+    excelPersist(); excelRefresh();
+    setStatus(at >= 0 ? '✅ Товар ' + row[0] + ' оновлено в таблиці Excel (рядків: ' + excelRows.length + ').'
+                      : '✅ Додано в таблицю Excel (рядків: ' + excelRows.length + ').', 'ok');
+}
+function excelDownload() {
+    if (!excelRows.length) return;
+    const ws = XLSX.utils.aoa_to_sheet([EXCEL_HEADERS, ...excelRows]);
+    ws['!cols'] = [{ wch: 16 }, { wch: 50 }, { wch: 50 }, { wch: 40 }, { wch: 40 }, { wch: 60 }, { wch: 60 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Export Products Sheet');
+    const d = new Date(); const pad = n => String(n).padStart(2, '0');
+    XLSX.writeFile(wb, storeSlug() + '_товари_' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.xlsx');
+}
+function excelClear() {
+    if (!excelRows.length || !confirm('Очистити таблицю Excel (' + excelRows.length + ' рядків)?')) return;
+    excelRows = []; excelPersist(); excelRefresh();
+    setStatus('Таблицю Excel очищено.', '');
+}
+document.addEventListener('DOMContentLoaded', excelLoad);
 
 async function saveToSheets() {
     const btn = document.getElementById('saveBtn');
